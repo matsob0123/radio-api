@@ -1,7 +1,7 @@
-name: Matsob Radio API
+name: matsob0123 Radio API
 slug: radio_api
 description: Shared station and RSS directory for Frontier Silicon XML and Airable JSON radios.
-version: "1.1.0"
+version: "1.1.1"
 url: https://github.com/matsob0123/radio-api
 arch:
   - aarch64
@@ -28,6 +28,7 @@ options:
   allow_private_feeds: false
   feed_refresh_seconds: 1800
   ssl_enabled: false
+  ssl_auto: true
   certfile: fullchain.pem
   keyfile: privkey.pem
 schema:
@@ -39,5 +40,6 @@ schema:
   allow_private_feeds: bool
   feed_refresh_seconds: int(300,86400)
   ssl_enabled: bool
+  ssl_auto: bool
   certfile: str
   keyfile: str

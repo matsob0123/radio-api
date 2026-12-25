@@ -1,10 +1,16 @@
 # matsob0123/radio-api
 
+![matsob0123 Radio API](radio_api/logo.png)
+
+[![Verify](https://github.com/matsob0123/radio-api/actions/workflows/ci.yml/badge.svg)](https://github.com/matsob0123/radio-api/actions/workflows/ci.yml) [![CodeQL](https://github.com/matsob0123/radio-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/matsob0123/radio-api/actions/workflows/codeql.yml)
+
 A self-hosted Internet radio directory for Frontier Silicon and Frontier Smart receivers. One Python service provides the legacy XML protocol and modern Airable JSON protocol using a shared station catalog.
 
-**Version:** 1.1.0
+**Version:** 1.1.1
 **License:** GPL-3.0-or-later  
 **Deployment:** Linux, Docker Compose, Home Assistant OS / Supervised
+
+[Installation guide](SETUP.md) | [Polish guide](PL.md) | [Security](SECURITY.md) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Support](SUPPORT.md)
 
 This project is independent of Frontier Silicon, Airable, and all referenced upstream projects.
 
@@ -20,9 +26,9 @@ This project is independent of Frontier Silicon, Airable, and all referenced ups
 - Atomic catalog updates, automatic previous-version backup and ETag-based conflict detection.
 - M3U import and export at `/playlist.m3u`.
 - Import frontier-airable TOML and pyrable-style JSON configurations.
-- Built-in HTTP and optional HTTPS, or external reverse proxy.
+- Built-in HTTP and optional HTTPS, automatic persistent RSA 4096 self-signed certificates for local Airable receivers, or external reverse proxy.
 - Home Assistant app (add-on), persistent data, independently configurable HTTP and optional HTTPS host ports, custom AppArmor profile and Polish option labels.
-- No database or external Python packages needed. Python 3.12+.
+- No database or external Python packages needed. Python 3.12+. OpenSSL is bundled in Docker and Home Assistant for automatic TLS.
 
 ## Architecture
 
@@ -35,7 +41,7 @@ Frontier XML radio (HTTP 80)         Airable JSON radio (HTTPS 443)
                                  |
                    HA host port / Docker host port
                                  |
-                     Matsob Radio API (8080)
+                     matsob0123 Radio API (8080)
                      /        |           \
                XML API      JSON API     Web UI
                      \        |           /
@@ -84,30 +90,26 @@ The catalog starts empty intentionally. Import `examples/stations.json` only aft
 | HISTORY_ENABLED | true | Store up to 50 recent selections in a shared local history |
 | ALLOW_PRIVATE_FEEDS | false | Allow explicitly configured private RFC1918/ULA podcast feeds |
 | FEED_REFRESH_SECONDS | 1800 | Background RSS refresh interval (300-86400 seconds) |
+| AUTO_TLS | false | Enable automatic TLS in standalone mode; always enabled by the Docker TLS overlay when no custom pair is set |
 | TLS_GID | 0 | Supplementary container group permitted to read the private key in the TLS overlay |
 | TLS_CERT | empty | Certificate inside the container, for example /ssl/cert.pem |
 | TLS_KEY | empty | Private key inside the container, for example /ssl/key.pem |
 
 Change the host port by setting `HTTP_PORT=18080` in `.env` and running `docker compose up -d`. The app still listens internally on 8080.
 
-### Direct HTTP and HTTPS
+### Direct HTTP and HTTPS (automatic TLS)
 
-If no reverse proxy is needed, use the standard radio-facing ports 80 and 443 on a dedicated LAN host. First generate a private test certificate:
+For direct installation without a reverse proxy, choose the standard radio-facing ports if free. The first run of the TLS overlay automatically generates and securely stores a private self-signed RSA 4096 certificate for 3650 days, with CN airable.wifiradiofrontier.com and SANs for both airable.wifiradiofrontier.com and assets.wifiradiofrontier.com. It is reused on every subsequent startup.
 
 ```sh
-./examples/generate-cert.sh
+./setup.sh tls
 ```
 
-Edit `.env` and set TLS_GID to the group shown by the certificate helper. The TLS overlay grants access to that group without adding capabilities or making the key world-readable. For manually supplied certificates, make sure the chosen group can read the certificate and key and traverse the SSL directory. Rootless Docker may require corresponding UID/GID mappings.
+Set `HTTP_PORT=80` and `HTTPS_PORT=443` in .env when the radio connects directly; otherwise the defaults are 8080 and 8443. Leave TLS_CERT and TLS_KEY empty to use automatic generation. If you provide a custom pair, set both paths under /ssl and ensure the TLS_GID group can read the key and traverse the directory. All generated files persist in the data volume under /data/tls.
 
-```dotenv
-HTTP_PORT=80
-HTTPS_PORT=443
-TLS_CERT=/ssl/cert.pem
-TLS_KEY=/ssl/key.pem
-```
+Windows: `.\setup.ps1 tls`. Alternatively run `docker compose -f compose.yml -f compose.tls.yml up -d --build`.
 
-Run `docker compose -f compose.yml -f compose.tls.yml up -d --build` or `./setup.sh tls`. Older radios use HTTP, newer radios often insist on HTTPS. Self-signed certificates work on some firmware versions but not necessarily on all models. Use only in a controlled local network.
+The self-signed certificate is intended for compatible local receivers; not every firmware accepts it. It is not publicly trusted. For detailed setup, proxy configuration and certificate rotation, see [SETUP.md](SETUP.md).
 
 ## Home Assistant OS / Supervised
 
@@ -119,7 +121,7 @@ The `radio_api/` folder is a complete Home Assistant app. It has its own `config
 2. In Home Assistant, go to Settings > Apps (or Add-ons) > App store.
 3. Open the menu and choose Repositories.
 4. Add `https://github.com/matsob0123/radio-api`.
-5. Install Matsob Radio API and configure its options.
+5. Install matsob0123 Radio API and configure its options.
 6. Start the app.
 
 The ZIP itself does not create or publish a GitHub repository.
@@ -128,7 +130,7 @@ The ZIP itself does not create or publish a GitHub repository.
 
 1. Extract the ZIP.
 2. With Samba share or the Advanced SSH & Web Terminal app, copy the **radio_api** directory into the local apps/add-ons directory, so that `/addons/radio_api/config.yaml` exists.
-3. Refresh the app store. In the Local apps/add-ons section, select Matsob Radio API and install it.
+3. Refresh the app store. In the Local apps/add-ons section, select matsob0123 Radio API and install it.
 4. Configure and start it.
 
 The app is locally built for amd64 and aarch64. Home Assistant Container or Core without Supervisor cannot install apps, so use the Docker Compose deployment instead.
@@ -144,13 +146,14 @@ history_enabled: true
 allow_private_feeds: false
 feed_refresh_seconds: 1800
 ssl_enabled: false
+ssl_auto: true
 certfile: fullchain.pem
 keyfile: privkey.pem
 ```
 
 In Configuration > Network, change the host port mapped from **8080/tcp** to any free port, for example **18080**. Save and restart. The UI is then at `http://HOME_ASSISTANT_IP:18080/gui/`.
 
-If using direct HTTPS instead of a reverse proxy, place the certificate and key under Home Assistant's ssl directory, set ssl_enabled to true and publish 8443/tcp in the Network section. Use host port 443 if the radio requires the standard HTTPS port and it is available. The HTTP and HTTPS ports are independent. If the certificate contains a different name, certificate validation in some firmware may fail.
+If using direct HTTPS, set ssl_enabled and ssl_auto to true and publish 8443/tcp. The application generates the certificate in /data/tls automatically. Use host port 443 if the receiver connects directly and it is available. To retain your own certificate, set ssl_auto to false and select filenames from /ssl. When upgrading an earlier custom-certificate deployment, set ssl_auto to false before starting.
 
 For your reverse proxy:
 
@@ -186,7 +189,7 @@ Set the radio's DNS server to your LAN resolver. Restart the radio, open Interne
 
 ## Reverse proxy
 
-See `examples/nginx.conf` for HTTP and HTTPS virtual hosts. An optional HA REST sensor definition is available at `examples/home-assistant-sensor.yaml`. Replace the example backend address and allowed LAN CIDR; test the config before deploying. Install the generated certificate and key on the proxy.
+See `examples/nginx.conf` for HTTP and HTTPS virtual hosts. An optional HA REST sensor definition is available at `examples/home-assistant-sensor.yaml`. Replace the example backend address and allowed LAN CIDR; test the config before deploying. Install a suitable certificate and key on the proxy. The automatic application certificate does not configure a separate proxy by itself; see SETUP.md.
 
 With Nginx Proxy Manager:
 - Create host entries for the exact vendor names with scheme HTTP and forwarding to your HA/Docker address and custom port.
@@ -210,7 +213,7 @@ Or:
 ADMIN_TOKEN="your-secret" python3 radio_api/server.py --port 8080 --data data
 ```
 
-The server will use `data/stations.json` and `data/browser-cache.json`. To stop it, use Ctrl+C. TLS can be enabled using `--tls-cert`, `--tls-key` and `--tls-port`.
+The server will use `data/stations.json` and `data/browser-cache.json`. To stop it, use Ctrl+C. TLS can be enabled using `--auto-tls --tls-port 8443` (requires host OpenSSL) or supply your own pair with `--tls-cert` and `--tls-key`.
 
 ## Import and backup
 
@@ -233,7 +236,7 @@ Use the UI's JSON export and import for migration into Docker or Home Assistant.
 
 ```json
 {
-  "title": "Matsob Radio",
+  "title": "matsob0123 Radio",
   "stations": [
     {
       "id": "home-radio",
@@ -326,6 +329,10 @@ docker build -t matsob0123/radio-api:local radio_api
 ```
 
 The tests use local HTTP and HTTPS servers, a temporary self-signed certificate, mocked Radio Browser and podcast metadata, and test optimistic writes, RSS parsing, stale caches and network policy. CI builds the container and checks health. A second workflow publishes multiarch amd64/arm64 images to GHCR only when a version tag is pushed to the published repository. Docker builds, HAOS/AppArmor and physical radios still require actual host validation.
+
+## Repository maintenance
+
+See [maintainer guide](docs/MAINTAINER_GUIDE.md) for private vulnerability reporting, release automation, GitHub settings and community files. The repository includes issue forms, CODEOWNERS, Dependabot, CodeQL, CI and a version consistency check.
 
 ## Credits and licensing
 

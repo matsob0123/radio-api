@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible application or installation problem.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include tokens, private keys, MAC addresses or sensitive configurations. Report vulnerabilities privately via SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: Radio API version
+      placeholder: "1.1.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Home Assistant OS / Supervised
+        - Docker Compose
+        - Standalone Python
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant redacted logs
+      description: Remove secrets and any identifying radio information.
+      render: text
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked SETUP.md and searched existing issues.
+          required: true
+        - label: I removed secrets and private information from this report.
+          required: true

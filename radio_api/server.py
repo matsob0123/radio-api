@@ -1,4 +1,4 @@
-"""Matsob Radio API: local catalog and Frontier protocol adapters."""
+"""matsob0123 Radio API: local catalog and Frontier protocol adapters."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,7 @@ import urllib.request as request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tls_setup import ensure_certificate
 from extensions import http_url, fetch_feed, parse_feed, parse_m3u, feed_show_id
 
 LOG = logging.getLogger("radio-api")
@@ -28,7 +29,7 @@ AIRABLE = "https://airable.wifiradiofrontier.com"
 XML_DEFAULT = "http://hama.wifiradiofrontier.com"
 RADIO_BROWSER = "https://all.api.radio-browser.info"
 ROOT = Path(__file__).parent
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 MAX_BODY = 2 * 1024 * 1024
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,28}\Z")
 
@@ -60,7 +61,7 @@ def xml_id(key):
 def normalize(data):
     if not isinstance(data, dict):
         raise ValueError("Catalog must be an object")
-    title = text_field(data.get("title"), 200, "Matsob Radio") or "Matsob Radio"
+    title = text_field(data.get("title"), 200, "matsob0123 Radio") or "matsob0123 Radio"
     stations = data.get("stations", [])
     if not isinstance(stations, list) or len(stations) > 5000:
         raise ValueError("stations must be an array of up to 5000 entries")
@@ -149,7 +150,7 @@ class Catalog:
         self.history_enabled = history_enabled
         self.allow_private_feeds = allow_private_feeds
         if not self.path.exists():
-            atomic_json(self.path, {"title": "Matsob Radio", "stations": [], "feeds": []})
+            atomic_json(self.path, {"title": "matsob0123 Radio", "stations": [], "feeds": []})
         self.data = normalize(json.loads(self.path.read_text(encoding="utf-8")))
         self.browser = self.load_stations(self.browser_path)
         self.episodes = self.load_stations(self.feed_path)
@@ -360,7 +361,7 @@ def import_pyrable(path):
     # JSON export of the configuration dictionary, never execute Python configs.
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     data = data.get("my_pyrable", data)
-    return normalize({"title": data.get("name", "Matsob Radio"),
+    return normalize({"title": data.get("name", "matsob0123 Radio"),
                       "stations": [dict(name=s["title"], url=s["url"], description=s.get("description", ""),
                                         logo=s.get("image", {}).get("url", "") if isinstance(s.get("image"), dict)
                                         else s.get("image", "")) for s in data["stations"]]})
@@ -377,7 +378,7 @@ def xml_list(items):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MatsobRadioAPI/" + VERSION
+    server_version = "matsob0123-radio-api/" + VERSION
 
     def log_message(self, fmt, *args):
         # Do not log radio MAC/token or query credentials.
@@ -753,13 +754,15 @@ def make_server(host, port, catalog, json_base=AIRABLE, xml_base="", admin_token
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    p = argparse.ArgumentParser(description="Matsob Radio API")
+    p = argparse.ArgumentParser(description="matsob0123 Radio API")
     p.add_argument("--data", default=os.environ.get("DATA_DIR", "data"))
     p.add_argument("--host", default=os.environ.get("BIND_HOST", "0.0.0.0"))
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")))
     p.add_argument("--import-toml")
     p.add_argument("--import-pyrable")
     p.add_argument("--import-m3u")
+    p.add_argument("--auto-tls", action="store_true", default=os.environ.get("AUTO_TLS", "false").lower() == "true",
+                   help="Generate and reuse a private self-signed certificate in the data directory")
     p.add_argument("--tls-cert", default=os.environ.get("TLS_CERT", ""))
     p.add_argument("--tls-key", default=os.environ.get("TLS_KEY", ""))
     p.add_argument("--tls-port", type=int, default=int(os.environ.get("TLS_PORT", "8443")))
@@ -773,6 +776,13 @@ def main():
         catalog.save(import_toml(a.import_toml) if a.import_toml else import_pyrable(a.import_pyrable) if a.import_pyrable
                      else {"stations": parse_m3u(Path(a.import_m3u).read_text(encoding="utf-8-sig"))})
         return
+    if bool(a.tls_cert) != bool(a.tls_key):
+        p.error("TLS certificate and key are both required")
+    if a.auto_tls and not a.tls_cert:
+        try:
+            a.tls_cert, a.tls_key = map(str, ensure_certificate(Path(a.data)))
+        except (ValueError, RuntimeError, OSError) as exc:
+            p.error(str(exc))
     interval = max(300, min(86400, int(os.environ.get("FEED_REFRESH_SECONDS", "1800"))))
     threading.Thread(target=catalog.feed_worker, args=(interval,), daemon=True).start()
     settings = dict(json_base=os.environ.get("JSON_BASE_URL", AIRABLE), xml_base=os.environ.get("XML_BASE_URL", ""),

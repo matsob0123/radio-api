@@ -22,13 +22,20 @@ if options.exists():
     os.environ["PORT"] = "8080"
     os.environ["DATA_DIR"] = "/data"
     if cfg.get("ssl_enabled"):
-        for key, env in (("certfile", "TLS_CERT"), ("keyfile", "TLS_KEY")):
-            name = cfg.get(key, "")
-            if not name or Path(name).name != name or name in (".", ".."):
-                raise ValueError("Certificate filenames must be simple names under /ssl")
-            os.environ[env] = str(Path("/ssl") / name)
         os.environ["TLS_PORT"] = "8443"
+        if cfg.get("ssl_auto", True):
+            os.environ["AUTO_TLS"] = "true"
+            os.environ.pop("TLS_CERT", None)
+            os.environ.pop("TLS_KEY", None)
+        else:
+            os.environ["AUTO_TLS"] = "false"
+            for key, env in (("certfile", "TLS_CERT"), ("keyfile", "TLS_KEY")):
+                name = cfg.get(key, "")
+                if not name or Path(name).name != name or name in (".", ".."):
+                    raise ValueError("Certificate filenames must be simple names under /ssl")
+                os.environ[env] = str(Path("/ssl") / name)
     else:
+        os.environ["AUTO_TLS"] = "false"
         os.environ.pop("TLS_CERT", None)
         os.environ.pop("TLS_KEY", None)
 if __name__ == "__main__":

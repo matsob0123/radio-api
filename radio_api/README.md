@@ -1,4 +1,4 @@
-# Matsob Radio API
+# matsob0123 Radio API
 
 Self-hosted XML and JSON station directories for Frontier Silicon / Airable receivers, maintained as matsob0123/radio-api.
 

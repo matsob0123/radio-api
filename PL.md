@@ -2,7 +2,7 @@
 
 ## Home Assistant OS
 1. Rozpakuj ZIP. Jeśli repozytorium jest już na GitHubie, dodaj jego adres do sklepu dodatków. Do instalacji lokalnej skopiuj katalog radio_api do /addons/radio_api.
-2. Zainstaluj Matsob Radio API.
+2. Zainstaluj matsob0123 Radio API.
 3. W konfiguracji ustaw własny admin_token.
 4. W sekcji Sieć zmień port 8080/tcp na wolny port hosta, np. 18080. Zapisz i uruchom dodatek.
 5. Otwórz http://IP_HOME_ASSISTANT:18080/gui/ i dodaj stacje.
@@ -20,15 +20,21 @@ W katalogu repozytorium wykonaj ./setup.sh docker. Port zmieniasz w .env pod HTT
 
 AppArmor jest dostarczony w radio_api/apparmor.txt. Profil wymaga potwierdzenia na rzeczywistym HAOS. Testy API przeszły lokalnie; nie testowano połączeń z fizycznymi radiami.
 
-## Nowości w wersji 1.1.0
+## Nowości w wersji 1.1.1
 
 - Polski panel WWW z trybem jasnym i ciemnym, edycją stacji, filtrowaniem, ulubionymi i diagnostyką.
 - Podcasty RSS/Atom: dodaj adres kanału, zapisz, następnie odśwież kanały.
 - Import M3U i JSON oraz eksport i automatyczna poprzednia kopia konfiguracji.
 - W HA można niezależnie skonfigurować port HTTP (8080/tcp) oraz opcjonalny HTTPS (8443/tcp). Przy reverse proxy zazwyczaj wystarczy HTTP, a bezpośredni SSL pozostaje wyłączony.
-- Z opcją ssl_enabled można podać certfile i keyfile z katalogu /ssl. Wtedy należy włączyć mapowanie 8443/tcp na wolny port.
+- Ustaw ssl_enabled: true i ssl_auto: true, aby dodatek sam wygenerował certyfikat RSA 4096 dla obu domen Airable, zapisał go w /data/tls i używał po restartach. Włącz mapowanie 8443/tcp na port 443, jeżeli radio łączy się bezpośrednio. Dla własnego certyfikatu wybierz ssl_auto: false i podaj certfile oraz keyfile. Przy reverse proxy pozostaw ssl_enabled: false.
 - Windows: w PowerShell uruchom .\setup.ps1 docker. Linux: ./setup.sh docker.
 - Opcjonalna lokalna historia maksymalnie 50 pozycji (history_enabled).
 - Jeśli chcesz korzystać z lokalnych RSS na NAS, włącz allow_private_feeds. Domyślnie prywatne adresy RSS są blokowane z powodów bezpieczeństwa.
 
 Pełne informacje znajdują się w README.md.
+
+## Automatyczny certyfikat w Dockerze
+
+Linux: ./setup.sh tls. Windows: .\setup.ps1 tls. Jeżeli nie ustawisz własnej pary certyfikatów, aplikacja sama utworzy cert.pem i key.pem w trwałym katalogu danych. W .env ustaw HTTP_PORT=80 i HTTPS_PORT=443, o ile odbiornik będzie łączył się bezpośrednio i porty są wolne. DNS Rewrite w AdGuard Home ma wskazywać IP serwera lub reverse proxy.
+
+Szczegółowe kroki, testy DNS i HTTPS znajdują się w SETUP.md.

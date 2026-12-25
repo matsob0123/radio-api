@@ -1,0 +1,55 @@
+name: Device compatibility
+description: Report a working or unsupported physical Internet radio receiver.
+title: "[Device] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and model
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+  - type: input
+    id: api_version
+    attributes:
+      label: Radio API version
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Protocol or connection
+      options:
+        - Legacy XML / HTTP
+        - Airable JSON / HTTPS
+        - Both
+        - Unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result
+      options:
+        - Works
+        - Partially works
+        - Does not work
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Device features tested and deployment details
+      description: Include DNS, direct TLS or proxy configuration with private details removed.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs
+      render: text

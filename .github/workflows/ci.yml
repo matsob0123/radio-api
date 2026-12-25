@@ -9,9 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python scripts/check_version.py
       - run: python -m unittest discover -s tests -v
       - run: node --check radio_api/admin.js
       - run: pip install playwright
@@ -19,15 +22,18 @@ jobs:
       - run: python tests/ui_smoke.py
       - run: docker compose config --quiet
       - run: docker compose -f compose.yml -f compose.tls.yml config --quiet
-      - run: docker build -t matsob-radio-api:test radio_api
-      - name: Container smoke test
+      - run: docker compose -f compose.yml -f compose.apparmor.yml config --quiet
+      - run: docker build -t matsob0123-radio-api:test radio_api
+      - name: Container smoke test with automatic TLS
         run: |
-          docker run -d --name matsob-test -p 127.0.0.1:18080:8080 -e ADMIN_TOKEN=ci-test matsob-radio-api:test
-          trap 'docker logs matsob-test; docker rm -f matsob-test' EXIT
-          for i in $(seq 1 20); do
+          docker run -d --name matsob0123-test -p 127.0.0.1:18080:8080 -p 127.0.0.1:18443:8443 -e ADMIN_TOKEN=ci-test -e AUTO_TLS=true matsob0123-radio-api:test
+          trap 'docker logs matsob0123-test; docker rm -f matsob0123-test; rm -f /tmp/matsob0123-ci-cert.pem' EXIT
+          for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:18080/health; then break; fi
             sleep 1
           done
           curl -fsS http://127.0.0.1:18080/health
           curl -fsS -H 'Authorization: Bearer ci-test' http://127.0.0.1:18080/api/catalog
           curl -fsS http://127.0.0.1:18080/gui/app.js > /dev/null
+          docker cp matsob0123-test:/data/tls/cert.pem /tmp/matsob0123-ci-cert.pem
+          curl --noproxy '*' --cacert /tmp/matsob0123-ci-cert.pem --resolve airable.wifiradiofrontier.com:18443:127.0.0.1 -fsS https://airable.wifiradiofrontier.com:18443/health

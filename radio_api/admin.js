@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let catalog={title:"Matsob Radio",stations:[],feeds:[]},token="",etag="",dirty=false,edit=-1,diagnostics={},tab="stations",searchResults=[];
+let catalog={title:"matsob0123 Radio",stations:[],feeds:[]},token="",etag="",dirty=false,edit=-1,diagnostics={},tab="stations",searchResults=[];
 const status=(t,error=false)=>{$("status").textContent=t;$("status").classList.toggle("error",error)};
 const action=(text,handler,cls="ghost")=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.className=cls;b.onclick=handler;return b};
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
@@ -79,7 +79,7 @@ async function diagnose(){
 }
 $("login-form").onsubmit=async e=>{e.preventDefault();token=$("token").value;try{await load();$("token").value="";$("login").hidden=true;$("workspace").hidden=false;await diagnose()}catch(e){token="";status(e.message,true)}};
 $("reload").onclick=async()=>{if(dirty&&!confirm("Odrzucić niezapisane zmiany?"))return;try{await load();await diagnose()}catch(e){status(e.message,true)}};
-$("logout").onclick=()=>{if(dirty&&!confirm("Wylogować i odrzucić niezapisane zmiany?"))return;token="";etag="";catalog={title:"Matsob Radio",stations:[],feeds:[]};dirty=false;searchResults=[];diagnostics={};$("workspace").hidden=true;$("login").hidden=false;render();status("Wylogowano.")};
+$("logout").onclick=()=>{if(dirty&&!confirm("Wylogować i odrzucić niezapisane zmiany?"))return;token="";etag="";catalog={title:"matsob0123 Radio",stations:[],feeds:[]};dirty=false;searchResults=[];diagnostics={};$("workspace").hidden=true;$("login").hidden=false;render();status("Wylogowano.")};
 $("save").onclick=async()=>{try{const r=await api("/api/catalog",{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag},body:JSON.stringify(catalog)});catalog=r.data;etag=r.etag;dirty=false;render();status("Zapisano katalog.");await diagnose()}catch(e){status(e.message,true)}};
 $("search-form").onsubmit=async e=>{e.preventDefault();$("results").textContent="Wyszukiwanie…";try{searchResults=(await api("/api/search?"+new URLSearchParams({name:$("query").value,country:$("country").value,tag:$("tag").value}))).data;renderResults();if(!searchResults.length)$("results").textContent="Brak wyników."}catch(e){$("results").textContent=e.message}};
 $("feed-form").onsubmit=e=>{e.preventDefault();if(!safeUrl($("feed-url").value)){status("Nieprawidłowy URL kanału.",true);return}catalog.feeds.push({name:$("feed-name").value,url:$("feed-url").value,limit:Number($("feed-limit").value)});$("feed-name").value="";$("feed-url").value="";mark()};
@@ -94,8 +94,8 @@ $("apply-json").onclick=()=>{try{replaceCatalog(JSON.parse($("json").value))}cat
 $("catalog-title").onchange=()=>{catalog.title=$("catalog-title").value;mark()};
 $("check").onclick=diagnose;
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;for(const btn of document.querySelectorAll("[data-tab]")){btn.classList.toggle("active",btn===b);$(btn.dataset.tab).hidden=btn!==b}if(tab==="podcasts"||tab==="diagnostics")diagnose()});
-$("theme").onclick=()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("matsob-theme",root.dataset.theme)}catch{}};
-try{document.documentElement.dataset.theme=localStorage.getItem("matsob-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch{}
+$("theme").onclick=()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("matsob0123-theme",root.dataset.theme)}catch{}};
+try{document.documentElement.dataset.theme=localStorage.getItem("matsob0123-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch{}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 fetch("/health").then(r=>r.json()).then(d=>{$("health").textContent="Online · v"+d.version;$("health").classList.add("ok")}).catch(()=>{$("health").textContent="Offline";$("health").classList.add("error")});
 render();

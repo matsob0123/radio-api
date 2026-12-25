@@ -98,7 +98,7 @@ class NewAPI(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.req("/api/catalog",method="PUT",body=data,headers={"If-Match":rev})
         self.assertEqual(e.exception.code,412)
-        self.assertEqual(self.j("/api/backup")["title"],"Matsob Radio")
+        self.assertEqual(self.j("/api/backup")["title"],"matsob0123 Radio")
         self.assertEqual(self.j("/api/catalog")["title"],"Changed")
 
     def test_feed_refresh_and_stale(self):

@@ -112,7 +112,7 @@ class Tests(unittest.TestCase):
     def test_health_playlist_ui_unknown(self):
         self.assertEqual(self.j("/health")["status"], "ok")
         self.assertIn(b"#EXTM3U", self.get("/playlist.m3u"))
-        self.assertIn(b"Matsob Radio API", self.get("/gui/"))
+        self.assertIn(b"matsob0123 Radio API", self.get("/gui/"))
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.get("/frontiersmart/radio/missing")
         self.assertEqual(e.exception.code, 404)

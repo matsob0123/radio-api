@@ -4,3 +4,15 @@ data/
 __pycache__/
 *.pyc
 .venv/
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.zip
+coverage.xml
+.coverage
+playwright-report/
+test-results/

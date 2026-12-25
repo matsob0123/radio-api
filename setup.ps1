@@ -14,7 +14,7 @@ if ($Mode -eq "docker") {
   docker compose up -d --build
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } elseif ($Mode -eq "tls") {
-  if (-not (Test-Path ssl/cert.pem) -or -not (Test-Path ssl/key.pem)) { throw "Create ssl/cert.pem and ssl/key.pem first." }
+  if (-not (Test-Path ssl)) { New-Item -ItemType Directory ssl | Out-Null }
   docker compose -f compose.yml -f compose.tls.yml up -d --build
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } else {
@@ -22,5 +22,6 @@ if ($Mode -eq "docker") {
     if ($_ -match '^([A-Z_]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],"Process") }
   }
   $port = if ($env:HTTP_PORT) {$env:HTTP_PORT} else {"8080"}
-  python radio_api/server.py --port $port --data data
+  $tlsPort = if ($env:HTTPS_PORT) {$env:HTTPS_PORT} else {"8443"}
+  python radio_api/server.py --port $port --tls-port $tlsPort --data data
 }

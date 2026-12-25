@@ -13,14 +13,13 @@ case "${1:-docker}" in
     docker compose up -d --build
     ;;
   tls)
-    test -f ssl/cert.pem && test -f ssl/key.pem || { echo "Run examples/generate-cert.sh first." >&2; exit 1; }
     docker compose -f compose.yml -f compose.tls.yml up -d --build
     ;;
   local)
     set -a
     . ./.env
     set +a
-    exec python3 radio_api/server.py --port "${HTTP_PORT:-8080}" --data data
+    exec python3 radio_api/server.py --port "${HTTP_PORT:-8080}" --tls-port "${HTTPS_PORT:-8443}" --data data
     ;;
   *) echo "Usage: ./setup.sh [docker|tls|local]"; exit 2 ;;
 esac

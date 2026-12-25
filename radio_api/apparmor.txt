@@ -6,6 +6,7 @@ profile radio_api flags=(attach_disconnected,mediate_deleted) {
 
   # Container starts Python directly, no shell or S6 required.
   /usr/local/bin/python* rix,
+  /usr/bin/openssl rix,
   /usr/local/lib/** mr,
   /usr/lib/** mr,
   /lib/** mr,
@@ -43,5 +44,5 @@ profile radio_api flags=(attach_disconnected,mediate_deleted) {
   network inet6 dgram,
   network unix stream,
   network unix dgram,
-  signal (receive),
+  signal (send, receive),
 }

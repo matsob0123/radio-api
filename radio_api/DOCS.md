@@ -16,6 +16,7 @@ history_enabled: true
 allow_private_feeds: false
 feed_refresh_seconds: 1800
 ssl_enabled: false
+ssl_auto: true
 certfile: fullchain.pem
 keyfile: privkey.pem
 ```
@@ -28,7 +29,7 @@ For example, with Home Assistant at 192.168.1.20 and port 18080, configure Nginx
 
 ## Optional direct HTTPS
 
-Place a suitable certificate and key in the Home Assistant SSL directory. Enable ssl_enabled, configure simple filenames, and publish the optional 8443/tcp host port (for example 443 on a dedicated IP or 18443 behind a suitable TCP proxy). If TLS is terminated by your reverse proxy, leave ssl_enabled false and 8443/tcp unpublished.
+Set ssl_enabled and ssl_auto to true, and publish 8443/tcp (host port 443 if direct and available). The add-on generates and reuses a private self-signed RSA 4096 certificate in /data/tls for both Airable domains. No manual OpenSSL command is required. To use your own certificates in /ssl, set ssl_auto to false and choose certfile and keyfile. When upgrading a custom TLS deployment, set ssl_auto to false to retain your configured pair. If TLS terminates at the reverse proxy, leave ssl_enabled false and 8443/tcp unpublished. See SETUP.md for complete setup and DNS rewrites.
 
 ## Podcasts
 

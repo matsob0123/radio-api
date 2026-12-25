@@ -1,3 +1,11 @@
+# 1.1.1
+
+- Rename display branding to matsob0123 Radio API.
+- Automatic RSA 4096 certificate generation for optional HTTPS, persistent in /data/tls.
+- Improved setup instructions and configuration options.
+- Fix browser smoke test under strict CSP.
+- GitHub repository governance, security and release automation.
+
 # 1.1.0
 
 - New responsive Polish control panel with dark and light themes.

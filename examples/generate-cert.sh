@@ -7,7 +7,7 @@ if [ -e ssl/key.pem ] || [ -e ssl/cert.pem ]; then
   echo "Certificate already exists; refusing to overwrite." >&2
   exit 1
 fi
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 -sha256 \
+openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -sha256 \
   -keyout ssl/key.pem -out ssl/cert.pem \
   -subj '/CN=airable.wifiradiofrontier.com' \
   -addext 'subjectAltName=DNS:airable.wifiradiofrontier.com,DNS:assets.wifiradiofrontier.com'

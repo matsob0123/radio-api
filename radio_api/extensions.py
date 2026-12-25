@@ -75,7 +75,7 @@ def fetch_feed(url, allow_private=False):
             raise OSError("Feed connection failed") from last
         try:
             path = u.urlunsplit(("", "", p.path or "/", p.query, ""))
-            conn.request("GET", path, headers={"User-Agent": "MatsobRadioAPI/1.1", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
+            conn.request("GET", path, headers={"User-Agent": "matsob0123-radio-api/1.1.1", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
             res = conn.getresponse()
             if res.status in (301, 302, 303, 307, 308):
                 location = res.getheader("Location")

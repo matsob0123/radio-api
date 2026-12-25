@@ -21,6 +21,9 @@ configuration:
   ssl_enabled:
     name: Bezpośredni HTTPS
     description: Wyłącz przy terminacji TLS w reverse proxy.
+  ssl_auto:
+    name: Automatyczny certyfikat TLS
+    description: Tworzy lokalny certyfikat dla domen Airable przy pierwszym uruchomieniu HTTPS.
   certfile:
     name: Nazwa certyfikatu
     description: Plik w katalogu /ssl.

@@ -1,15 +1,32 @@
-name: Publish container
+name: Release
 on:
   push:
     tags: ["v*"]
 permissions:
   contents: read
-  packages: write
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/check_version.py "$GITHUB_REF_NAME"
+      - run: python -m unittest discover -s tests -v
+      - run: node --check radio_api/admin.js
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -31,3 +48,27 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+  source-release:
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create source archive and checksum
+        run: |
+          file="matsob0123-radio-api-${GITHUB_REF_NAME}.zip"
+          git archive --format=zip --prefix=radio-api/ --output="$file" "$GITHUB_SHA"
+          sha256sum "$file" > "$file.sha256"
+      - name: Publish GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="matsob0123-radio-api-${GITHUB_REF_NAME}.zip"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$file" "$file.sha256"
+          else
+            gh release create "$GITHUB_REF_NAME" "$file" "$file.sha256" --verify-tag --generate-notes
+          fi
