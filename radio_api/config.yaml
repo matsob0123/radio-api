@@ -1,7 +1,7 @@
 name: matsob0123 Radio API
 slug: radio_api
 description: All-in-one Airable JSON, Frontier XML and vTuner radio directory.
-version: "1.2.0"
+version: "1.2.1"
 url: https://github.com/matsob0123/radio-api
 arch:
   - aarch64

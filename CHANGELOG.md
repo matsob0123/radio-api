@@ -1,3 +1,8 @@
+# 1.2.1
+
+- Fix request logging before HTTP headers exist, malformed requests and idle timeouts.
+- Add raw socket regression tests and HTTP/HTTPS troubleshooting.
+
 # Changelog
 
 ## [1.2.0]

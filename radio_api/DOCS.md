@@ -165,3 +165,7 @@ AppArmor jest włączony. Profil pozwala na działanie Pythona, OpenSSL, sieć i
 - https://github.com/milaq/YCast (vTuner: nazwy domen, struktura XML i mechanizmy nawigacji)
 - https://github.com/wluberti/denonAVR-vTuner (wariant radiodenon.com; zgodność tego modelu niezweryfikowana)
 - https://developers.home-assistant.io/docs/apps/configuration/ (opcje dodatku)
+
+## Błędy HTTP i timeout (1.2.1)
+
+Jeżeli TLS jest wyłączony, port backendu 8080/tcp przyjmuje wyłącznie HTTP. W Nginx Proxy Manager ustaw Forward Scheme: http, nawet jeśli klient używa HTTPS. Port hosta sprawdź w Konfiguracja > Sieć. Przy bezpośrednim TLS włącz ssl_enabled i wystaw 8443/tcp jako 443. Nie kieruj HTTPS na 8080. Błędne żądania są odrzucane bez wyjątku w loggerze; bezczynne połączenia są zamykane po 10 sekundach. Sprawdź /health po aktualizacji. Nie usuwaj dodatku ani danych /data.

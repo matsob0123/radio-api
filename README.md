@@ -6,7 +6,7 @@
 
 A self-hosted Internet radio directory for Frontier Silicon, Frontier Smart and vTuner receivers. One Python service and one Home Assistant add-on provide all protocol families concurrently using a shared station catalog.
 
-**Version:** 1.2.0
+**Version:** 1.2.1
 **License:** GPL-3.0-or-later  
 **Deployment:** Linux, Docker Compose, Home Assistant OS / Supervised
 

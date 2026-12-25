@@ -30,7 +30,7 @@ AIRABLE = "https://airable.wifiradiofrontier.com"
 XML_DEFAULT = "http://hama.wifiradiofrontier.com"
 RADIO_BROWSER = "https://all.api.radio-browser.info"
 ROOT = Path(__file__).parent
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 MAX_BODY = 2 * 1024 * 1024
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,28}\Z")
 
@@ -381,11 +381,34 @@ def xml_list(items, total=None):
 class Handler(BaseHTTPRequestHandler):
     server_version = "matsob0123-radio-api/" + VERSION
 
+    def parse_request(self):
+        # A persistent connection must not reuse metadata from a previous request.
+        self.headers = {}
+        self.path = ""
+        return super().parse_request()
+
     def log_message(self, fmt, *args):
-        # Do not log radio MAC/token or query credentials.
-        host = host_name(self.headers.get("Host", ""))
-        LOG.info("%s %s host=%s path=%s", self.client_address[0], self.command,
-                 host if re.fullmatch(r"[a-z0-9.-]{1,253}", host) else "-", u.urlsplit(self.path).path)
+        # Parsing can fail before headers, command or path exist. Never log raw
+        # request lines, query credentials or untrusted parser error messages.
+        host = host_name(getattr(self, "headers", {}).get("Host", ""))
+        method = getattr(self, "command", None) or "-"
+        try:
+            path = u.urlsplit(getattr(self, "path", "")).path
+        except ValueError:
+            path = "-"
+        path = re.sub(r"[\x00-\x1f\x7f]", "?", path)[:512] or "-"
+        LOG.info("%s %s host=%s path=%s", self.client_address[0],
+                 method if re.fullmatch(r"[A-Z]{1,16}", method) else "-",
+                 host if re.fullmatch(r"[a-z0-9.-]{1,253}", host) else "-", path)
+
+    def log_error(self, fmt, *args):
+        # Timeouts are normal for idle browser/proxy connections.
+        if fmt.startswith("Request timed out"):
+            LOG.debug("Idle/read timeout from %s", self.client_address[0])
+        else:
+            code = args[0] if args and isinstance(args[0], int) else "-"
+            LOG.warning("HTTP request rejected from %s (status=%s); check HTTP/HTTPS port if repeated",
+                        self.client_address[0], code)
 
     def send(self, body, status=200, mime="application/json", headers=None):
         if isinstance(body, (dict, list)):

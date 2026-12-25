@@ -4,7 +4,7 @@
 
 | Version | Support |
 | --- | --- |
-| 1.2.0 | Current maintenance release |
+| 1.2.1 | Current maintenance release |
 | 1.1.1 and earlier | Upgrade recommended; no separate security backports |
 
 This is a community project. Maintenance and responses are best effort, not a guaranteed service-level agreement.
