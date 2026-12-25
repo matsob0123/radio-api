@@ -1,7 +1,7 @@
 name: matsob0123 Radio API
 slug: radio_api
-description: Shared station and RSS directory for Frontier Silicon XML and Airable JSON radios.
-version: "1.1.1"
+description: All-in-one Airable JSON, Frontier XML and vTuner radio directory.
+version: "1.2.0"
 url: https://github.com/matsob0123/radio-api
 arch:
   - aarch64

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0]
+
+- Concurrent Airable JSON, Frontier XML, vTuner XML and Airable Assets in one service.
+- vTuner login, search, station lookup, favorites and paginated directories; DNS host profiles.
+- Expanded Polish HAOS documentation, DNS record generator, proxy examples and startup paths.
+- Added protocol regression tests and improved XML pagination.
+
 ## [1.1.1]
 
 - Standardized project branding as matsob0123 Radio API without changing the add-on slug, data directory or catalog format.

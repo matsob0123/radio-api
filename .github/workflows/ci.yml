@@ -37,3 +37,6 @@ jobs:
           curl -fsS http://127.0.0.1:18080/gui/app.js > /dev/null
           docker cp matsob0123-test:/data/tls/cert.pem /tmp/matsob0123-ci-cert.pem
           curl --noproxy '*' --cacert /tmp/matsob0123-ci-cert.pem --resolve airable.wifiradiofrontier.com:18443:127.0.0.1 -fsS https://airable.wifiradiofrontier.com:18443/health
+          curl --noproxy '*' --cacert /tmp/matsob0123-ci-cert.pem --resolve assets.wifiradiofrontier.com:18443:127.0.0.1 -fsS https://assets.wifiradiofrontier.com:18443/logos/default.png > /dev/null
+          curl -fsS -H 'Host: hama.wifiradiofrontier.com' 'http://127.0.0.1:18080/setupapp/hama/asp/BrowseXML/loginXML.asp?token=0' | grep -q EncryptedToken
+          curl -fsS -H 'Host: radioyamaha.vtuner.com' 'http://127.0.0.1:18080/setupapp/Yamaha/asp/BrowseXML/loginXML.asp?mac=ci' | grep -q ListOfItems

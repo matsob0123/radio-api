@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tls_setup import ensure_certificate
+from protocols import AIRABLE_HOSTS, host_name, is_vtuner, profiles, vtuner_route
 from extensions import http_url, fetch_feed, parse_feed, parse_m3u, feed_show_id
 
 LOG = logging.getLogger("radio-api")
@@ -29,7 +30,7 @@ AIRABLE = "https://airable.wifiradiofrontier.com"
 XML_DEFAULT = "http://hama.wifiradiofrontier.com"
 RADIO_BROWSER = "https://all.api.radio-browser.info"
 ROOT = Path(__file__).parent
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 MAX_BODY = 2 * 1024 * 1024
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,28}\Z")
 
@@ -367,9 +368,9 @@ def import_pyrable(path):
                                         else s.get("image", "")) for s in data["stations"]]})
 
 
-def xml_list(items):
+def xml_list(items, total=None):
     root = ET.Element("ListOfItems")
-    ET.SubElement(root, "ItemCount").text = str(sum(i["ItemType"] != "Previous" for i in items))
+    ET.SubElement(root, "ItemCount").text = str(sum(i["ItemType"] != "Previous" for i in items) if total is None else total)
     for item in items:
         node = ET.SubElement(root, "Item")
         for key, value in item.items():
@@ -382,7 +383,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # Do not log radio MAC/token or query credentials.
-        LOG.info("%s %s %s", self.client_address[0], self.command, u.urlsplit(self.path).path)
+        host = host_name(self.headers.get("Host", ""))
+        LOG.info("%s %s host=%s path=%s", self.client_address[0], self.command,
+                 host if re.fullmatch(r"[a-z0-9.-]{1,253}", host) else "-", u.urlsplit(self.path).path)
 
     def send(self, body, status=200, mime="application/json", headers=None):
         if isinstance(body, (dict, list)):
@@ -423,6 +426,9 @@ class Handler(BaseHTTPRequestHandler):
             return "http://" + host
         return XML_DEFAULT
 
+    def default_logo(self):
+        return self.send((ROOT / "icon.png").read_bytes(), mime="image/png")
+
     def admin(self):
         token = self.server.admin_token
         if not token:
@@ -439,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def station(self, s, namespace="frontiersmart"):
         e = self.entry(s["kind"], s["id"], s["name"], namespace)
-        e["images"] = [{"url": s["logo"] or self.jsonbase + "/logos/default.png", "size": [128, 128], "type": "cover"}]
+        e["images"] = [{"url": s["logo"] or ("https://" + AIRABLE_HOSTS[1] if self.jsonbase == AIRABLE else self.jsonbase) + "/logos/default.png", "size": [128, 128], "type": "cover"}]
         e["contains"] = ["feeds", "networks"]
         return e
 
@@ -534,13 +540,15 @@ class Handler(BaseHTTPRequestHandler):
                     item.clear()
                     item.update(ItemType="ShowOnDemand", ShowOnDemandID=feed_show_id(k[2:]), ShowOnDemandName=title,
                                 ShowOnDemandURL=link, ShowOnDemandURLBackUp=link, BookmarkShow="")
-        start = max(0, int(q.get("startItems", ["1"])[0]) - 1)
-        end = max(start, int(q.get("endItems", [str(len(items))])[0]))
+        total = sum(i["ItemType"] != "Previous" for i in items)
+        params = {k.lower(): v for k, v in q.items()}
+        start = max(0, int(params.get("startitems", ["1"])[0]) - 1)
+        end = max(start, int(params.get("enditems", [str(len(items))])[0]))
         if key != "root" and items and items[0]["ItemType"] == "Previous":
             items = items[:1] + items[1:][start:end]
         else:
             items = items[start:end]
-        self.send(xml_list(items), mime="text/html; charset=UTF-8")
+        self.send(xml_list(items, total), mime="text/html; charset=UTF-8")
 
     def do_HEAD(self):
         self.do_GET()
@@ -561,6 +569,11 @@ class Handler(BaseHTTPRequestHandler):
         p = u.unquote(parsed.path).rstrip("/") or "/"
         low = p.lower()
         q = u.parse_qs(parsed.query, keep_blank_values=True)
+        host = host_name(self.headers.get("Host", ""))
+        if low.startswith("/vtuner/") or low == "/vtuner" or (is_vtuner(host) and (low.startswith("/setupapp/") or p == "/")):
+            return vtuner_route(self, p, q)
+        if low in ("/logo-default.png", "/logos/logo-internet-radio.png", "/assets/logo-default.png") or re.fullmatch(r"/logos/[A-Za-z0-9_-]{1,28}\.png", p):
+            return self.default_logo()
         if p == "/health":
             return self.send({"status": "ok", "version": VERSION, "stations": len(self.catalog.snapshot()["stations"]), "feeds": len(self.catalog.snapshot()["feeds"])})
         if p in ("/gui", "/admin"):
@@ -590,6 +603,8 @@ class Handler(BaseHTTPRequestHandler):
                                   "episodes": len(self.catalog.episodes), "feeds": self.catalog.data["feeds"],
                                   "feed_status": self.catalog.feed_status, "refreshing": self.catalog.feed_lock.locked(),
                                   "history_enabled": self.catalog.history_enabled, "browser_enabled": self.server.browser_enabled,
+                                  "protocols": ["Airable JSON", "Frontier XML", "vTuner XML", "Airable assets"],
+                                  "dns_profiles": profiles(), "data_directory": str(self.catalog.path.parent),
                                   "json_base_url": self.jsonbase, "xml_base_url": self.xmlbase,
                                   "browser_cache": len(self.catalog.browser), "backup": self.catalog.backup_path.exists()})
         if p == "/api/backup":
@@ -692,6 +707,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = u.urlsplit(self.path).path
+        if (is_vtuner(host_name(self.headers.get("Host", ""))) and path.lower().startswith("/setupapp/")) or path.lower().startswith("/vtuner/"):
+            return self.do_GET()
         if path not in ("/api/feeds/refresh", "/api/import/m3u"):
             return self.error(404, "Not found")
         if not self.admin():
@@ -800,6 +817,7 @@ def main():
         tls.tls_context = ctx
         threading.Thread(target=tls.serve_forever, daemon=True).start()
         LOG.info("HTTPS on %s:%s", a.host, a.tls_port)
+    LOG.info("Active protocols: Airable JSON, Frontier XML, vTuner XML and Airable assets")
     LOG.info("HTTP on %s:%s; admin editing %s", a.host, a.port, "enabled" if settings["admin_token"] else "disabled")
     def stop_signal(*_):
         raise KeyboardInterrupt

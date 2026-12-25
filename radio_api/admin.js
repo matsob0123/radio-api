@@ -73,7 +73,7 @@ $("new-station").onclick=()=>openEditor(-1);$("cancel-station").onclick=()=>$("s
 for(const id of ["filter","folder","view"])$(id).oninput=renderStations;
 async function load(){const r=await api("/api/catalog");catalog=r.data;catalog.feeds??=[];etag=r.etag;dirty=false;render();status("Katalog załadowany.")}
 async function diagnose(){
- try{diagnostics=(await api("/api/diagnostics")).data;const dl=$("diagnostic-list");dl.replaceChildren();for(const [k,v] of Object.entries(diagnostics)){if(k==="feeds"||k==="feed_status")continue;dl.append(el("dt",k.replaceAll("_"," ")),el("dd",typeof v==="boolean"?(v?"Tak":"Nie"):String(v)))}
+ try{diagnostics=(await api("/api/diagnostics")).data;const dl=$("diagnostic-list");dl.replaceChildren();for(const [k,v] of Object.entries(diagnostics)){if(k==="feeds"||k==="feed_status")continue;dl.append(el("dt",k.replaceAll("_"," ")),el("dd",typeof v==="boolean"?(v?"Tak":"Nie"):typeof v==="object"?JSON.stringify(v):String(v)))}
  renderFeeds();$("stat-episodes").textContent=(diagnostics.episodes||0)+catalog.stations.filter(s=>s.kind==="episode").length;
  }catch(e){status(e.message,true)}
 }

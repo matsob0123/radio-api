@@ -4,18 +4,20 @@
 
 [![Verify](https://github.com/matsob0123/radio-api/actions/workflows/ci.yml/badge.svg)](https://github.com/matsob0123/radio-api/actions/workflows/ci.yml) [![CodeQL](https://github.com/matsob0123/radio-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/matsob0123/radio-api/actions/workflows/codeql.yml)
 
-A self-hosted Internet radio directory for Frontier Silicon and Frontier Smart receivers. One Python service provides the legacy XML protocol and modern Airable JSON protocol using a shared station catalog.
+A self-hosted Internet radio directory for Frontier Silicon, Frontier Smart and vTuner receivers. One Python service and one Home Assistant add-on provide all protocol families concurrently using a shared station catalog.
 
-**Version:** 1.1.1
+**Version:** 1.2.0
 **License:** GPL-3.0-or-later  
 **Deployment:** Linux, Docker Compose, Home Assistant OS / Supervised
 
-[Installation guide](SETUP.md) | [Polish guide](PL.md) | [Security](SECURITY.md) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Support](SUPPORT.md)
+[Installation guide](SETUP.md) | [Detailed Home Assistant guide (PL)](radio_api/DOCS.md) | [Polish guide](PL.md) | [Security](SECURITY.md) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Support](SUPPORT.md)
 
 This project is independent of Frontier Silicon, Airable, and all referenced upstream projects.
 
 ## Features
 
+- vTuner XML: native receiver login, menu, favorites, station lookup, search and playback URLs, including Yamaha, Denon/Marantz, Onkyo and Grundig host profiles. Experimental on physical hardware.
+- Airable Assets: separate hostname for default images and logo aliases on the same HTTPS listener.
 - Legacy XML: login handshake, directory navigation, station lookup and numeric preset IDs.
 - Modern JSON: Airable index, directory entries, metadata, stream redirects, and compatibility aliases for different endpoint variants.
 - One persistent catalog of custom radio stations and individual podcast episodes, favorites and optional recent listening.
@@ -30,10 +32,14 @@ This project is independent of Frontier Silicon, Airable, and all referenced ups
 - Home Assistant app (add-on), persistent data, independently configurable HTTP and optional HTTPS host ports, custom AppArmor profile and Polish option labels.
 - No database or external Python packages needed. Python 3.12+. OpenSSL is bundled in Docker and Home Assistant for automatic TLS.
 
+## All-in-one Home Assistant
+
+All adapters are active concurrently, no separate add-ons or protocol selection. See the [complete HAOS guide](radio_api/DOCS.md) for all exact DNS names, AdGuard Home, vTuner, Airable Assets, optional reverse proxy, automatic certificates, data paths and testing. Run `python scripts/dns_records.py 192.168.1.20 --profile all --format adguard` to print DNS record suggestions. Use only observed receiver domains; the app does not run its own DNS resolver.
+
 ## Architecture
 
 ```text
-Frontier XML radio (HTTP 80)         Airable JSON radio (HTTPS 443)
+Frontier XML / vTuner (HTTP 80)     Airable JSON / Assets (HTTPS 443)
               |                                  |
               +---------- LAN DNS rewrite -------+
                                  |
@@ -43,7 +49,7 @@ Frontier XML radio (HTTP 80)         Airable JSON radio (HTTPS 443)
                                  |
                      matsob0123 Radio API (8080)
                      /        |           \
-               XML API      JSON API     Web UI
+               XML / vTuner  JSON / Assets  Web UI
                      \        |           /
                        Shared JSON catalog
                                |
@@ -181,7 +187,7 @@ Use **exact local DNS rewrites**, targeting the LAN IP of your reverse proxy, or
 | airable.wifiradiofrontier.com | 192.168.1.20 |
 | assets.wifiradiofrontier.com | 192.168.1.20 |
 
-Add the particular vendor hostname used by your radio if different. Check the DNS query log on AdGuard to identify it. Do not blanket-override firmware, NTP, Spotify, or all Frontier domains.
+For vTuner and additional Frontier domains see the full [HAOS domain table](radio_api/DOCS.md#2-domeny-dns-dokładna-lista). Add the particular vendor hostname used by your radio if different. Check the DNS query log on AdGuard to identify it. Do not blanket-override firmware, NTP, Spotify, or all Frontier domains.
 
 Set the radio's DNS server to your LAN resolver. Restart the radio, open Internet Radio, and check the API logs. No DNS server is bundled because existing resolvers can do this and there should not be two services fighting over port 53.
 
@@ -276,7 +282,13 @@ Public network access is the default. To use your own NAS or local RSS service, 
 | POST /api/import/m3u | Preview parsed M3U entries, admin Bearer token |
 | POST /api/feeds/refresh | Request background refresh, admin Bearer token |
 | GET /playlist.m3u | M3U list |
-| GET / | Airable bootstrap JSON |
+| GET / (Airable Host) | Airable bootstrap JSON |
+| GET / (vTuner Host) | vTuner bootstrap XML |
+| GET /vtuner/dir/{key} | vTuner paginated directory |
+| GET /vtuner/search?search=... | vTuner local and Radio Browser search |
+| GET /setupapp/{vendor}/asp/BrowseXML/statxml.asp?id={id} (vTuner Host) | vTuner station lookup |
+| GET /vtuner/play?id={id} | Optional 302 to configured stream |
+| GET /logos/default.png (Airable Assets Host) | Local default PNG |
 | GET /index | Modern directory |
 | GET /frontiersmart | Modern directory |
 | GET /frontiersmart/directory/stations | All local stations |
@@ -314,9 +326,9 @@ For direct TLS combine both overlays. The HA Supervisor loads its own profile au
 
 ## Compatibility and limitations
 
-This is an independently implemented unified service, not a byte-for-byte merge of the four upstream repositories. It uses documented protocol structures and a common data model.
+This is an independently implemented unified service, not a byte-for-byte merge of the upstream repositories. It uses documented protocol structures and a common data model.
 
-Targeted protocol families include older Hama/UNDOK-style XML and newer Majority/Philips-style Airable JSON. Actual hardware compatibility depends on firmware. The original projects have tested specific models; this integration has not been tested on those receivers.
+Targeted protocol families include older Hama/UNDOK-style XML, newer Majority/Philips-style Airable JSON and basic vTuner XML for receivers. Actual hardware compatibility depends on firmware. The original projects have tested specific models; this integration has not been tested on those receivers.
 
 This version does not implement every upstream feature: Nextcloud share browsing, per-radio catalogs and history, upstream caching proxy, media transcode/HTTPS-to-HTTP audio relay, radio remote control via FSAPI or all vendor-specific routes are not implemented. Both direct episode URLs and RSS/Atom subscriptions are supported. HTTP-only radios need HTTP-compatible media and logo URLs, and newer radios may not support HLS/M3U. Native radio presets remain device-specific.
 
@@ -338,6 +350,7 @@ See [maintainer guide](docs/MAINTAINER_GUIDE.md) for private vulnerability repor
 
 The following projects provided the protocol references and design ideas:
 
+- [YCast](https://github.com/milaq/YCast): vTuner XML protocol shapes and vendor DNS names (GPL-3.0).
 - [Radio Browser API documentation](https://api.radio-browser.info/howto): server-pool discovery and directory queries.
 - [KIMB-technologies/Radio-API](https://github.com/KIMB-technologies/Radio-API): shared XML/JSON API, Radio Browser, custom station management and deployment concepts (GPL-3.0).
 - [seife/frontier-airable](https://github.com/seife/frontier-airable): minimal Airable implementation, TOML folders and legacy protocol compatibility (GPL-3.0-or-later, Stefan Seyfried).

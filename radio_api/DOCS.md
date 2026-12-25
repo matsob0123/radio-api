@@ -1,67 +1,167 @@
-# Configuration and installation
+# matsob0123 Radio API | Home Assistant OS
 
-1. Install the app.
-2. Set admin_token to a strong random secret.
-3. Set the desired port under Configuration > Network. The container port is 8080/tcp; the published port can be 18080, 8095, or another free port.
-4. Start the app, open its Web UI and add a station.
+## Jeden dodatek, wszystkie protokoły
 
-Example configuration:
+Zainstaluj tylko jeden dodatek `radio_api`. Nie instaluj osobno Airable, Frontier ani vTuner. Wszystkie adaptery działają jednocześnie, korzystają z tej samej listy stacji, folderów, ulubionych i pamięci podręcznej. Nie trzeba wybierać protokołu w konfiguracji. Odbiornik wybiera go przez oryginalną domenę i ścieżkę żądania.
+
+| Rodzina | Protokół | Port widziany przez radio | Funkcje |
+| --- | --- | --- | --- |
+| Frontier Smart / Airable | JSON | HTTPS 443 | Katalog, stacje, podcasty, odtwarzanie |
+| Frontier Silicon / Nuvola | XML | HTTP 80 | Login, menu, stacje, presety i podcasty |
+| vTuner | XML | HTTP 80 | Login, menu, wyszukiwanie, ulubione, statxml, odtwarzanie |
+| Airable Assets | Obrazy | HTTPS 443 | Lokalny domyślny obraz i aliasy logo |
+| Panel administracyjny | HTTP lub HTTPS | Lokalne porty według ustawień | Jeden katalog dla wszystkich |
+
+Obsługa vTuner jest nowym adapterem zgodności podstawowego protokołu, nie pełną kopią usługi producenta. Nie wszystkie modele posługują się identycznymi żądaniami. Nie ma gwarancji zgodności z każdym firmware. Odbiorniki odtwarzają podane adresy strumieni bezpośrednio, bez proxy audio, transkodowania i bez wymuszania zmiany HTTPS na HTTP.
+
+## 1. Instalacja lub aktualizacja
+
+1. W Home Assistant wybierz Ustawienia > Aplikacje/Dodatki > Sklep > menu trzech kropek > Repozytoria.
+2. Dodaj `https://github.com/matsob0123/radio-api` po umieszczeniu całego repozytorium na GitHub. Z ZIP możesz też skopiować folder `radio_api` do `/addons/radio_api` przez dostęp do udziału addons (np. Samba). Odśwież sklep i wybierz dodatek lokalny.
+3. Zainstaluj **matsob0123 Radio API**. Jeżeli aktualizujesz, zrób pełną kopię dodatku. Slug dodatku i format stations.json nie uległy zmianie. Nie odinstalowuj starego dodatku przed wykonaniem kopii.
+4. W zakładce Konfiguracja wpisz długi losowy token administratora (np. wygeneruj go lokalnie poleceniem `openssl rand -hex 32`).
+5. Ustaw porty według jednego z wariantów poniżej. Uruchom dodatek, zajrzyj do logów i otwórz panel `/gui/`.
+6. Dodaj stacje lub zaimportuj M3U. Zapisz zmiany. Pusty katalog po pierwszym uruchomieniu jest zamierzony.
+
+## 2. Domeny DNS: dokładna lista
+
+Dodaj tylko rekordy wymagane przez Twoje urządzenia. Wiele urządzeń w jednym domu może korzystać ze wszystkich rodzin równocześnie. Adres IP wskazuje serwer, który faktycznie odbierze porty 80/443: IP HAOS przy dostępie bezpośrednim, IP reverse proxy przy dostępie przez proxy.
+
+| Urządzenie / rodzina | Domeny do przekierowania | Port |
+| --- | --- | --- |
+| Nowe Frontier / Airable (np. niektóre Majority) | airable.wifiradiofrontier.com, assets.wifiradiofrontier.com | 443 |
+| Hama Frontier (starsze) | hama.wifiradiofrontier.com, hama2.wifiradiofrontier.com | 80 |
+| Frontier: wspólne / zapasowe rekordy, jeśli radio o nie pyta | pri.wifiradiofrontier.com, sec.wifiradiofrontier.com, shim-pri.wifiradiofrontier.com, shim-sec.wifiradiofrontier.com | 80 |
+| Inna marka Frontier XML | rzeczywista domena producenta w logu DNS, np. nazwa.wifiradiofrontier.com | 80 |
+| Yamaha z vTuner | radioyamaha.vtuner.com, radioyamaha2.vtuner.com | 80 |
+| Denon / Marantz z vTuner | denon.vtuner.com, denon2.vtuner.com | 80 |
+| Starsze Denon (jeśli obserwowane) | radiodenon.com, www.radiodenon.com | 80 |
+| Onkyo z vTuner | onkyo.vtuner.com, onkyo2.vtuner.com | 80 |
+| Grundig z vTuner | grundig.vtuner.com, grundig2.vtuner.com, grundig.radiosetup.com, grundig2.radiosetup.com | 80 |
+| Inna marka używająca vTuner | rzeczywista domena w domenie vtuner.com z logu DNS | 80 |
+
+Nazwy domen nie potwierdzają zgodności każdego modelu. Frontier XML i vTuner mają podobne ścieżki setupapp, ale inne warianty odpowiedzi. Adapter wybiera vTuner na podstawie Host. Nie usuwaj ani nie zmieniaj oryginalnego Host w reverse proxy.
+
+Nie przekierowuj `time.wifiradiofrontier.com` (NTP) ani `update.wifiradiofrontier.com` (firmware). Ten dodatek nie zastępuje NTP, aktualizacji firmware ani Spotify Connect. Nie stosuj globalnego wildcard DNS. Jeśli domena czasu nie działa, rozwiąż to oddzielnie za pomocą zaufanego NTP; sam HTTP nie jest NTP.
+
+### AdGuard Home na HAOS lub osobnym serwerze
+
+1. W AdGuard Home otwórz Filtry > Przekierowania DNS (DNS rewrites).
+2. Dodaj każdą wymaganą nazwę oddzielnie, a jako IP wpisz np. 192.168.1.10 (proxy) lub 192.168.1.20 (HAOS bez proxy).
+3. Dla Airable dodaj **obie** domeny. Jeżeli masz starszą Hama i Yamahę, dodaj także po dwie odpowiednie domeny XML/vTuner.
+4. W konfiguracji sieci radia ustaw DNS na IP AdGuard Home, nie na port dodatku. Jeśli radio pozwala, drugi DNS ustaw na ten sam lokalny resolver lub inny resolver z identycznymi regułami; publiczny DNS może ominąć przekierowania.
+5. Otwórz dziennik zapytań AdGuard, filtruj po IP radia. Sprawdź, czy zwracane są lokalne adresy IPv4, a nie publiczne. W razie potrzeby usuń cache DNS i uruchom radio ponownie.
+6. Jeśli urządzenie dostaje publiczny adres przez IPv6 lub korzysta ze sztywnego publicznego DNS, popraw ustawienia DHCP/DNS w jego sieci. Nie przekierowuj ruchu całego Internetu do dodatku.
+
+Pi-hole: użyj Local DNS > DNS Records z tymi samymi nazwami i IP. Możesz również wygenerować listę rekordów lokalnych poleceniem z repozytorium (na komputerze, nie w konsoli HA): `python scripts/dns_records.py 192.168.1.10 --profile all --format adguard`. Wybierz tylko potrzebne domeny z wyniku; skrypt nie zmienia konfiguracji serwera DNS. Sam dodatek nie uruchamia DNS na porcie 53, dzięki czemu nie koliduje z AdGuard Home.
+
+## 3. Wariant A: dostęp bezpośredni, jeden HAOS
+
+Zakładamy IP HAOS 192.168.1.20 i wolne porty 80 oraz 443. W Konfiguracja > Sieć ustaw:
+
+| Port wewnętrzny dodatku | Port hosta HAOS |
+| --- | --- |
+| 8080/tcp | 80 |
+| 8443/tcp | 443 |
+
+Opcje dodatku:
 
 ```yaml
-admin_token: "replace-with-a-long-random-secret"
+admin_token: "ZASTAP-DLUGIM-LOSOWYM-TOKENEM"
 json_base_url: "https://airable.wifiradiofrontier.com"
 xml_base_url: ""
 radio_browser_enabled: true
 history_enabled: true
 allow_private_feeds: false
 feed_refresh_seconds: 1800
-ssl_enabled: false
+ssl_enabled: true
 ssl_auto: true
 certfile: fullchain.pem
 keyfile: privkey.pem
 ```
 
-## Reverse proxy
+Skieruj wymagane domeny na 192.168.1.20. Przy pierwszym uruchomieniu dodatek sam tworzy certyfikat RSA 4096, SHA-256, ważny 3650 dni, z CN Airable i SAN dla airable oraz assets. Nie musisz uruchamiać openssl ręcznie. Para jest przechowywana w /data/tls i nie zmienia się po restarcie. To certyfikat lokalny, niepublicznie zaufany. Niektóre odbiorniki sprawdzają certyfikaty i mogą odmówić połączenia.
 
-The default published port is HTTP. For JSON radios use your LAN reverse proxy with TLS on port 443, forwarding HTTP to the configured Home Assistant host port. XML radios require port 80 and should not be redirected to HTTPS. Configure exact local DNS rewrites for the hostnames used by your radio; DNS does not translate ports. Preserve the Host and Authorization headers.
+Panel: http://192.168.1.20/gui/. Jeśli port 80 lub 443 jest zajęty (np. przez Nginx Proxy Manager), nie zatrzymuj istniejących usług, tylko użyj wariantu B.
 
-For example, with Home Assistant at 192.168.1.20 and port 18080, configure Nginx Proxy Manager to forward to http://192.168.1.20:18080, and set local AdGuard DNS rewrites to the **proxy** IP.
+## 4. Wariant B: reverse proxy, dowolny port HAOS
 
-## Optional direct HTTPS
+Przykład: HAOS 192.168.1.20, proxy 192.168.1.10, port backendu 18080.
 
-Set ssl_enabled and ssl_auto to true, and publish 8443/tcp (host port 443 if direct and available). The add-on generates and reuses a private self-signed RSA 4096 certificate in /data/tls for both Airable domains. No manual OpenSSL command is required. To use your own certificates in /ssl, set ssl_auto to false and choose certfile and keyfile. When upgrading a custom TLS deployment, set ssl_auto to false to retain your configured pair. If TLS terminates at the reverse proxy, leave ssl_enabled false and 8443/tcp unpublished. See SETUP.md for complete setup and DNS rewrites.
+1. W dodatku ustaw `ssl_enabled: false`, pozostaw `ssl_auto: true`, `xml_base_url: ""` i standardowy `json_base_url`. TLS będzie kończył się na proxy.
+2. W Konfiguracja > Sieć wpisz 18080 w polu 8080/tcp, a 8443/tcp pozostaw niewystawiony. Możesz użyć innego wolnego portu, np. 8095.
+3. W Nginx Proxy Manager utwórz Proxy Host dla obu Airable domen i ustaw Scheme HTTP, Forward Hostname/IP 192.168.1.20, Forward Port 18080. W zakładce SSL wybierz lokalny certyfikat obejmujący obie domeny.
+4. Utwórz drugi Proxy Host z domenami starszych Frontier, vTuner i innymi rzeczywiście używanymi przez radia. Ten sam backend HTTP 192.168.1.20:18080. Nie włączaj Force SSL, przekierowania do logowania ani Basic Auth.
+5. Zachowaj oryginalny nagłówek Host, Authorization i pełną ścieżkę z query string. Nie dodawaj podścieżki /radio. Wszystkie domeny mogą wskazywać jeden backend.
+6. Ogranicz dostęp do LAN/VLAN radia. Nie wystawiaj portów publicznie i nie włączaj przekierowań WAN.
+7. DNS wszystkich używanych domen kieruj na 192.168.1.10 (proxy), NIE 192.168.1.20 (backend).
 
-## Podcasts
+DNS nie przenosi portu. Odbiornik nadal łączy się na 80/443, pomimo portu 18080 w HAOS.
 
-Add a feed URL in the Podcasty panel and save the catalog. Click Odśwież kanały or allow the background refresh. The service retrieves RSS/Atom metadata only. Media URLs are played by receivers. Public feed URLs are allowed by default; local RFC1918/ULA feeds require allow_private_feeds to be explicitly enabled by an administrator. Link-local, loopback and other unsafe addresses remain blocked. Look at diagnostics for feed refresh state.
+### Certyfikat dla reverse proxy
 
-## Security
+Jeśli TLS jest kończony w proxy, aplikacja nie może automatycznie wpisywać klucza do obcego kontenera. Możesz tymczasowo lub stale włączyć `ssl_enabled: true` i `ssl_auto: true`, zostawiając 8443 niewystawiony, aby wygenerować parę /data/tls/cert.pem oraz /data/tls/key.pem. Bezpiecznie skopiuj te dwa pliki z prywatnych danych dodatku i zaimportuj jako Custom Certificate w NPM. Alternatywnie użyj `examples/generate-cert.sh` na zaufanym komputerze. Nie umieszczaj klucza w publicznym repo, zwykłym katalogu www ani w logach. Certyfikat Let's Encrypt dla cudzej domeny nie jest możliwy bez kontroli jej DNS.
 
-This app uses a custom AppArmor profile and does not need privileged mode or host networking. If it fails to start, check app logs, Supervisor logs and AppArmor audit messages.
+Przy własnym certyfikacie bezpośredniego HTTPS: `ssl_enabled: true`, `ssl_auto: false`, podaj nazwy plików w /ssl, np. fullchain.pem i privkey.pem. Dodatek montuje /ssl jedynie do odczytu. Przy zmianie certyfikatu automatycznego zatrzymaj dodatek, wykonaj bezpieczną kopię pary, usuń oba stare pliki i uruchom. Nigdy nie usuwaj tylko jednego pliku.
 
-The service should be available on a private LAN only. The radio-facing API does not authenticate clients. Administrative changes require the token. All catalog data persists in /data. The previous catalog can be downloaded from the UI; Home Assistant backups can include /data. Shared playback history can be switched off in configuration.
+## 5. Pliki, zapisywanie i kopie
 
-See the repository README for supported endpoints, device limitations, backup, import, and Docker setup.
+Przy starcie logi dodatku wypisują lokalizacje plików (bez tokenu i zawartości kluczy). Katalog /data jest prywatną przestrzenią tego dodatku, nie katalogiem /config Home Assistant.
 
-## File locations in Home Assistant
-
-Paths below are inside the add-on container, not the Home Assistant Core container.
-
-| File | Purpose |
+| Ścieżka w kontenerze | Zawartość |
 | --- | --- |
-| `/data/options.json` | Supervisor options, including the private admin token |
-| `/data/stations.json` | Station catalog |
-| `/data/stations.backup.json` | Previous catalog |
-| `/data/browser-cache.json` | Radio Browser metadata cache |
-| `/data/browser-queries.json` | Cached searches |
-| `/data/feed-cache.json` | Podcast episode cache |
-| `/data/history.json` | Optional listening history |
-| `/data/tls/cert.pem` | Automatically generated public certificate |
-| `/data/tls/key.pem` | Automatically generated private key |
-| `/ssl/` | Custom certificates (if ssl_auto is false) |
+| /data/options.json | Opcje ustawione w HA, również token. Edytuj przez interfejs HA. |
+| /data/stations.json | Wspólny katalog stacji i subskrypcji RSS |
+| /data/stations.backup.json | Poprzedni zapis katalogu |
+| /data/browser-cache.json | Cache stacji Radio Browser |
+| /data/browser-queries.json | Cache zapytań Radio Browser |
+| /data/feed-cache.json | Cache odcinków RSS |
+| /data/history.json | Opcjonalna historia |
+| /data/tls/cert.pem | Automatyczny certyfikat |
+| /data/tls/key.pem | Prywatny klucz, nie udostępniaj |
+| /ssl | Montowane certyfikaty użytkownika, tylko odczyt |
+| /app | Kod w obrazie, zmiany dokonuj w repozytorium |
 
-Files are created as needed. The add-on startup log lists these locations.
-On HAOS the host data directory is below `/mnt/data/supervisor/`.
-The exact add-on data path depends on the installation and repository ID.
-Use an add-on backup or inspect the /data mount on the HAOS host.
-Never share the private key or options.json.
+Pliki tworzą się w miarę użycia funkcji. W HAOS kopia dodatku powinna obejmować /data. Aby zobaczyć faktyczny katalog hosta, mając już uprawniony dostęp do Docker CLI w HAOS, znajdź nazwę kontenera `docker ps --format '{{.Names}}' | grep radio_api`, a potem `docker inspect NAZWA_KONTENERA --format '{{range .Mounts}}{{println .Source " -> " .Destination}}{{end}}'`. Nie zakładaj konkretnego prefiksu sluga repozytorium. Nie włączaj uprawnień privileged ani nie wyłączaj AppArmor tylko w celu odczytu. W panelu można wyeksportować katalog/backup bez dostępu do prywatnych plików.
+
+## 6. Sprawdzenie działania wszystkich protokołów
+
+Na komputerze w tej samej sieci (przykład z proxy):
+
+```sh
+nslookup airable.wifiradiofrontier.com
+nslookup assets.wifiradiofrontier.com
+nslookup denon.vtuner.com
+curl http://192.168.1.20:18080/health
+curl -H "Host: hama.wifiradiofrontier.com" "http://192.168.1.20:18080/setupapp/hama/asp/BrowseXML/loginXML.asp?token=0"
+curl -H "Host: radioyamaha.vtuner.com" "http://192.168.1.20:18080/setupapp/Yamaha/asp/BrowseXML/loginXML.asp?token=0"
+curl -H "Host: radioyamaha.vtuner.com" "http://192.168.1.20:18080/setupapp/Yamaha/asp/BrowseXML/loginXML.asp?mac=test"
+curl --cacert cert.pem --resolve airable.wifiradiofrontier.com:443:192.168.1.10 https://airable.wifiradiofrontier.com/
+curl --cacert cert.pem --resolve assets.wifiradiofrontier.com:443:192.168.1.10 https://assets.wifiradiofrontier.com/logos/default.png -o logo.png
+```
+
+Zastąp IP, port i ścieżkę certyfikatu swoimi wartościami. Frontier zwraca EncryptedToken i XML, vTuner zwraca własny EncryptedToken i ListOfItems, Airable zwraca JSON, assets zwraca obraz PNG. Testy z nagłówkiem Host sprawdzają backend niezależnie od DNS. Test z --resolve sprawdza SNI, certyfikat i proxy. Następnie sprawdź prawdziwe radio.
+
+W panelu Diagnostyka znajdziesz listę protokołów, przykładowe domeny i ścieżkę danych. Logi żądań pokazują ścieżkę bez parametrów MAC/token.
+
+## 7. Problemy i ochrona
+
+| Problem | Rozwiązanie |
+| --- | --- |
+| Menu oryginalnego dostawcy | DNS radia nadal wskazuje oryginał. Sprawdź log zapytań i drugi DNS. |
+| vTuner zwraca złe menu | Zachowaj oryginalny Host i sprawdź domeny rezerwowe. |
+| Połączenie odrzucone | Proxy/HA nie nasłuchuje na 80/443 lub firewall blokuje. |
+| Brak obrazków | Skontroluj assets, certyfikat i ścieżkę /logos/default.png. Zewnętrzne logo zależy od adresu stacji. |
+| Nie odtwarza mimo listy | Starszy model może wymagać strumienia HTTP MP3/AAC; nie każdy obsługuje HTTPS, HLS lub playlisty. |
+| Błąd startu | Sprawdź porty, AppArmor, opcje i certyfikaty. |
+| Nieznany endpoint | Sprawdź logi dodatku i zgłoś zanonimizowane: model, firmware, Host i ścieżkę bez MAC/tokenów. |
+
+AppArmor jest włączony. Profil pozwala na działanie Pythona, OpenSSL, sieć i zapis w /data. Nie potrzeba privileged ani host_network. Katalog radiowy jest dostępny bez uwierzytelnienia na zaufanym LAN, edycja wymaga tokenu. Radio Browser i RSS pobierają metadane; można wyłączyć zewnętrzne zapytania do katalogu i nie dodawać RSS.
+
+## Źródła protokołów
+
+- https://github.com/KIMB-technologies/Radio-API oraz https://github.com/kimbtech/WiFi-RadioAPI (Frontier XML i JSON)
+- https://github.com/seife/frontier-airable oraz https://github.com/rhaamo/pyrable (Airable)
+- https://github.com/milaq/YCast (vTuner: nazwy domen, struktura XML i mechanizmy nawigacji)
+- https://github.com/wluberti/denonAVR-vTuner (wariant radiodenon.com; zgodność tego modelu niezweryfikowana)
+- https://developers.home-assistant.io/docs/apps/configuration/ (opcje dodatku)

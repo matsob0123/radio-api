@@ -20,7 +20,7 @@ W katalogu repozytorium wykonaj ./setup.sh docker. Port zmieniasz w .env pod HTT
 
 AppArmor jest dostarczony w radio_api/apparmor.txt. Profil wymaga potwierdzenia na rzeczywistym HAOS. Testy API przeszły lokalnie; nie testowano połączeń z fizycznymi radiami.
 
-## Nowości w wersji 1.1.1
+## Nowości w wersji 1.2.0
 
 - Polski panel WWW z trybem jasnym i ciemnym, edycją stacji, filtrowaniem, ulubionymi i diagnostyką.
 - Podcasty RSS/Atom: dodaj adres kanału, zapisz, następnie odśwież kanały.
@@ -38,3 +38,7 @@ Pełne informacje znajdują się w README.md.
 Linux: ./setup.sh tls. Windows: .\setup.ps1 tls. Jeżeli nie ustawisz własnej pary certyfikatów, aplikacja sama utworzy cert.pem i key.pem w trwałym katalogu danych. W .env ustaw HTTP_PORT=80 i HTTPS_PORT=443, o ile odbiornik będzie łączył się bezpośrednio i porty są wolne. DNS Rewrite w AdGuard Home ma wskazywać IP serwera lub reverse proxy.
 
 Szczegółowe kroki, testy DNS i HTTPS znajdują się w SETUP.md.
+
+## Wszystkie protokoły w jednym dodatku HAOS
+
+Airable JSON, Frontier XML, vTuner XML i Airable Assets działają równocześnie. [Kompletna instrukcja HAOS, domen DNS, AdGuard, reverse proxy i lokalizacji plików](radio_api/DOCS.md).

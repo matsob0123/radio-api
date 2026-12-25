@@ -2,6 +2,8 @@
 
 This guide is written for matsob0123/radio-api. The radio must resolve the original service hostname to your own LAN server or reverse proxy. Running the application alone will not change where a receiver sends its requests.
 
+All protocol adapters (Airable JSON, Frontier XML, vTuner XML and Airable Assets) are enabled together. For the expanded domain table, one-add-on configuration, AdGuard, NPM, storage paths and tests, see [Home Assistant DOCS](radio_api/DOCS.md).
+
 ## 1. Choose a deployment mode
 
 | Setup | Radio-facing HTTP | Radio-facing HTTPS | App ports |
@@ -67,6 +69,10 @@ Some receiver firmware accepts a local self-signed certificate, as reported by t
 | assets.wifiradiofrontier.com | HTTPS 443 | http://HOME_ASSISTANT_IP:18080 |
 | hama.wifiradiofrontier.com (if used) | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
 | hama2.wifiradiofrontier.com (if used) | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
+| radioyamaha.vtuner.com, radioyamaha2.vtuner.com (Yamaha) | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
+| denon.vtuner.com, denon2.vtuner.com (Denon/Marantz) | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
+| onkyo.vtuner.com, onkyo2.vtuner.com (Onkyo) | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
+| grundig.vtuner.com, grundig2.vtuner.com, grundig.radiosetup.com, grundig2.radiosetup.com | HTTP 80 | http://HOME_ASSISTANT_IP:18080 |
 
 The proxy must have a matching certificate for the two HTTPS domains. If you need a self-signed key pair for the proxy, run examples/generate-cert.sh on a trusted machine that has OpenSSL, then import cert.pem and key.pem into the proxy's custom certificate UI. The app cannot safely install a private key inside an unrelated reverse proxy automatically.
 
