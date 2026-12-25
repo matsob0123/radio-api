@@ -1,3 +1,7 @@
+## 1.2.2
+
+- Configurable logging and authenticated live network diagnostics.
+
 # 1.2.1
 
 - Fix request logging before HTTP headers exist, malformed requests and idle timeouts.

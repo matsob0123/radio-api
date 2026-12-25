@@ -1,6 +1,7 @@
 """matsob0123 Radio API: local catalog and Frontier protocol adapters."""
 from __future__ import annotations
 
+from collections import deque
 import argparse
 import hashlib
 import hmac
@@ -30,7 +31,7 @@ AIRABLE = "https://airable.wifiradiofrontier.com"
 XML_DEFAULT = "http://hama.wifiradiofrontier.com"
 RADIO_BROWSER = "https://all.api.radio-browser.info"
 ROOT = Path(__file__).parent
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 MAX_BODY = 2 * 1024 * 1024
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,28}\Z")
 
@@ -378,6 +379,26 @@ def xml_list(items, total=None):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+class DebugEvents:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.events = deque(maxlen=500)
+
+    def add(self, event, **fields):
+        row = dict(time=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), event=event, **fields)
+        with self.lock:
+            self.events.append(row)
+        LOG.debug("Network: %s", json.dumps(row, ensure_ascii=True))
+
+    def snapshot(self):
+        with self.lock:
+            return list(reversed(self.events))
+
+
+def clean_debug(value, limit=200):
+    return re.sub(r"[\x00-\x1f\x7f]", "?", str(value))[:limit]
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "matsob0123-radio-api/" + VERSION
 
@@ -386,6 +407,27 @@ class Handler(BaseHTTPRequestHandler):
         self.headers = {}
         self.path = ""
         return super().parse_request()
+
+    def send_response(self, code, message=None):
+        headers = getattr(self, "headers", {})
+        try:
+            path = u.urlsplit(getattr(self, "path", "")).path
+        except ValueError:
+            path = "-"
+        # Do not record query strings, arbitrary path IDs, tokens or headers.
+        if path not in ("/", "/health", "/frontiersmart", "/gui/", "/gui", "/api/catalog", "/api/diagnostics"):
+            parts = path.strip("/").split("/")
+            known = {"frontiersmart", "directory", "radio", "episode", "feed", "play", "setupapp", "vtuner", "logos", "assets", "api", "gui", "podcasts", "stations", "search", "loginxml.asp", "navxml.asp", "favxml.asp", "statxml.asp", "browsexml", "asp", "hama"}
+            path = "/" + "/".join(x if x.lower() in known else "[id]" for x in parts[:12])
+        if not getattr(self, "path", "").startswith("/api/debug"):
+            self.server.debug_events.add("HTTP", peer=self.client_address[0],
+                host=clean_debug(host_name(headers.get("Host", ""))),
+                forwarded=clean_debug(headers.get("X-Forwarded-For", "")),
+                agent=clean_debug(headers.get("User-Agent", "")),
+                method=clean_debug(getattr(self, "command", "") or "-", 16),
+                path=path, status=code, http=clean_debug(getattr(self, "request_version", "")),
+                tls=self.connection.version() if isinstance(self.connection, ssl.SSLSocket) else None)
+        super().send_response(code, message)
 
     def log_message(self, fmt, *args):
         # Parsing can fail before headers, command or path exist. Never log raw
@@ -404,6 +446,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_error(self, fmt, *args):
         # Timeouts are normal for idle browser/proxy connections.
         if fmt.startswith("Request timed out"):
+            self.server.debug_events.add("timeout", peer=self.client_address[0])
             LOG.debug("Idle/read timeout from %s", self.client_address[0])
         else:
             code = args[0] if args and isinstance(args[0], int) else "-"
@@ -618,6 +661,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.browser_enabled:
                 return self.error(403, "Radio Browser disabled")
             return self.send(self.catalog.search(q.get("name", [""])[0], q.get("country", [""])[0], q.get("tag", [""])[0]))
+        if p == "/api/debug":
+            if not self.admin():
+                return
+            return self.send({"events": self.server.debug_events.snapshot(), "log_level": logging.getLevelName(LOG.getEffectiveLevel()), "limit": 500})
         if p == "/api/diagnostics":
             if not self.admin():
                 return
@@ -754,11 +801,13 @@ class RadioServer(ThreadingHTTPServer):
     def __init__(self, address, handler):
         self.slots = threading.BoundedSemaphore(64)
         self.tls_context = None
+        self.debug_events = DebugEvents()
         super().__init__(address, handler)
 
     def get_request(self):
         sock, addr = super().get_request()
         sock.settimeout(10)
+        self.debug_events.add("TCP", peer=addr[0], port=self.server_port, direct_tls=bool(self.tls_context))
         if self.tls_context:
             # Handshake occurs in the bounded worker, not on the accept thread.
             sock = self.tls_context.wrap_socket(sock, server_side=True, do_handshake_on_connect=False)
@@ -776,6 +825,14 @@ class RadioServer(ThreadingHTTPServer):
 
     def process_request_thread(self, request, client_address):
         try:
+            if isinstance(request, ssl.SSLSocket):
+                try:
+                    request.do_handshake()
+                    self.debug_events.add("TLS OK", peer=client_address[0], tls=request.version(), cipher=request.cipher()[0])
+                except (OSError, ssl.SSLError) as exc:
+                    self.debug_events.add("TLS ERROR", peer=client_address[0], reason=clean_debug(getattr(exc, "reason", None) or type(exc).__name__))
+                    self.shutdown_request(request)
+                    return
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
@@ -793,7 +850,7 @@ def make_server(host, port, catalog, json_base=AIRABLE, xml_base="", admin_token
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(level=getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO), format="%(asctime)s %(levelname)s %(message)s")
     p = argparse.ArgumentParser(description="matsob0123 Radio API")
     p.add_argument("--data", default=os.environ.get("DATA_DIR", "data"))
     p.add_argument("--host", default=os.environ.get("BIND_HOST", "0.0.0.0"))
@@ -834,6 +891,7 @@ def main():
         if not (a.tls_cert and a.tls_key):
             p.error("TLS certificate and key are both required")
         tls = make_server(a.host, a.tls_port, catalog, **settings)
+        tls.debug_events = server.debug_events
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(a.tls_cert, a.tls_key)

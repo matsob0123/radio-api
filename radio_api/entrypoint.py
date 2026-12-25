@@ -8,6 +8,7 @@ options = Path("/data/options.json")
 if options.exists():
     cfg = json.loads(options.read_text())
     for key, env in {
+        "log_level": "LOG_LEVEL",
         "admin_token": "ADMIN_TOKEN",
         "json_base_url": "JSON_BASE_URL",
         "xml_base_url": "XML_BASE_URL",

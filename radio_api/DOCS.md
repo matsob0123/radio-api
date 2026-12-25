@@ -169,3 +169,11 @@ AppArmor jest włączony. Profil pozwala na działanie Pythona, OpenSSL, sieć i
 ## Błędy HTTP i timeout (1.2.1)
 
 Jeżeli TLS jest wyłączony, port backendu 8080/tcp przyjmuje wyłącznie HTTP. W Nginx Proxy Manager ustaw Forward Scheme: http, nawet jeśli klient używa HTTPS. Port hosta sprawdź w Konfiguracja > Sieć. Przy bezpośrednim TLS włącz ssl_enabled i wystaw 8443/tcp jako 443. Nie kieruj HTTPS na 8080. Błędne żądania są odrzucane bez wyjątku w loggerze; bezczynne połączenia są zamykane po 10 sekundach. Sprawdź /health po aktualizacji. Nie usuwaj dodatku ani danych /data.
+
+## Debug i urządzenia (1.2.2)
+
+W konfiguracji dodatku ustaw `log_level: DEBUG`, zapisz i uruchom ponownie. W panelu GUI zaloguj się tokenem administratora i wybierz **Debug / urządzenia**. Widok działa także przy INFO, przechowuje maksymalnie 500 zdarzeń w RAM i odświeża się co 3 sekundy. Filtruj po IP, domenie, User-Agent lub statusie. Eksport JSON zawiera metadane sieciowe, nie nagłówki Authorization ani parametry URL; przed udostępnieniem sprawdź IP i User-Agent. Restart usuwa bufor.
+
+Przy Nginx Proxy Manager połączenia TCP i TLS radia kończą się w proxy. Radio API widzi wyłącznie połączenia przekazane do backendu. X-Forwarded-For jest informacją deklarowaną przez proxy, nie dowodem tożsamości. Sprawdź logi access/error Nginx i zapytania DNS AdGuard według IP radia. Zachowaj Host i X-Forwarded-For w proxy. Jeżeli nie ma żadnego żądania, sprawdź ruch na porcie 443 na hoście proxy, w tym TLS ClientHello, SNI i ewentualne alerty. Nie zmieniaj portu HTTP na HTTPS bez włączenia TLS. Przy bezpośrednim TLS aplikacja pokazuje wynik handshake, wersję TLS i szyfr.
+
+Docker: ustaw `LOG_LEVEL=DEBUG` w `.env` i wykonaj `docker compose up -d`. Po diagnostyce wróć do INFO.

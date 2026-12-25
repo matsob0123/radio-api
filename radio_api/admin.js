@@ -99,3 +99,11 @@ try{document.documentElement.dataset.theme=localStorage.getItem("matsob0123-them
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 fetch("/health").then(r=>r.json()).then(d=>{$("health").textContent="Online · v"+d.version;$("health").classList.add("ok")}).catch(()=>{$("health").textContent="Offline";$("health").classList.add("error")});
 render();
+
+let debugRows=[],debugBusy=false;
+function renderDebug(){const q=$("debug-filter").value.toLowerCase(),list=$("debug-list");list.replaceChildren();for(const r of debugRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q))){const tr=el("tr");for(const v of [r.time,r.event,[r.peer,r.forwarded].filter(Boolean).join(" / "),[r.host,r.agent].filter(Boolean).join(" / "),[r.method,r.path,r.status,r.http].filter(Boolean).join(" "),[r.tls,r.cipher,r.reason,r.port].filter(Boolean).join(" ")])tr.append(el("td",v??""));list.append(tr)}}
+async function refreshDebug(){if(!token||tab!=="debug"||debugBusy)return;debugBusy=true;const session=token;try{const d=(await api("/api/debug")).data;if(token!==session||tab!=="debug")return;debugRows=d.events;$("debug-status").textContent="Log: "+d.log_level+" · Zdarzenia: "+debugRows.length+" / "+d.limit;renderDebug()}catch(e){$("debug-status").textContent=e.message}finally{debugBusy=false}}
+$("debug-refresh").onclick=refreshDebug;$("debug-filter").oninput=renderDebug;$("debug-export").onclick=()=>download("radio-debug.json",JSON.stringify(debugRows,null,2));
+document.querySelector('[data-tab="debug"]').addEventListener("click",refreshDebug);
+$("logout").addEventListener("click",()=>{if(!token){debugRows=[];renderDebug()}});
+setInterval(refreshDebug,3000);
