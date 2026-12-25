@@ -9,6 +9,7 @@ services:
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
       JSON_BASE_URL: "${JSON_BASE_URL:-https://airable.wifiradiofrontier.com}"
+      AIRABLE_COMPATIBILITY: "${AIRABLE_COMPATIBILITY:-standard}"
       XML_BASE_URL: "${XML_BASE_URL:-}"
       RADIO_BROWSER_ENABLED: "${RADIO_BROWSER_ENABLED:-true}"
       HISTORY_ENABLED: "${HISTORY_ENABLED:-true}"

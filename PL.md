@@ -42,3 +42,11 @@ Szczegółowe kroki, testy DNS i HTTPS znajdują się w SETUP.md.
 ## Wszystkie protokoły w jednym dodatku HAOS
 
 Airable JSON, Frontier XML, vTuner XML i Airable Assets działają równocześnie. [Kompletna instrukcja HAOS, domen DNS, AdGuard, reverse proxy i lokalizacji plików](radio_api/DOCS.md).
+
+## Airable: zgodność Philips FS2340 / pyrable
+
+Od wersji 1.2.3 w HAOS można ustawić `airable_compatibility: pyrable`. Dzięki temu
+odpowiedź startowa Airable i katalog `/frontiersmart/x_streams` używają formatu
+opisanego w projekcie pyrable, z numerycznymi identyfikatorami stacji. Domyślna
+wartość `standard` zachowuje wcześniejsze działanie. Szczegóły i testy w
+[DOCS.md](radio_api/DOCS.md#9-tryb-zgodności-z-pyrable--philips-fs2340-wersja-123).

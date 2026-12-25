@@ -177,3 +177,58 @@ W konfiguracji dodatku ustaw `log_level: DEBUG`, zapisz i uruchom ponownie. W pa
 Przy Nginx Proxy Manager połączenia TCP i TLS radia kończą się w proxy. Radio API widzi wyłącznie połączenia przekazane do backendu. X-Forwarded-For jest informacją deklarowaną przez proxy, nie dowodem tożsamości. Sprawdź logi access/error Nginx i zapytania DNS AdGuard według IP radia. Zachowaj Host i X-Forwarded-For w proxy. Jeżeli nie ma żadnego żądania, sprawdź ruch na porcie 443 na hoście proxy, w tym TLS ClientHello, SNI i ewentualne alerty. Nie zmieniaj portu HTTP na HTTPS bez włączenia TLS. Przy bezpośrednim TLS aplikacja pokazuje wynik handshake, wersję TLS i szyfr.
 
 Docker: ustaw `LOG_LEVEL=DEBUG` w `.env` i wykonaj `docker compose up -d`. Po diagnostyce wróć do INFO.
+
+
+## 9. Tryb zgodności z pyrable / Philips FS2340 (wersja 1.2.3)
+
+Projekt `rhaamo/pyrable` opisuje działający przykład dla Philips TAPR802 z firmware FS2340.
+Nie instalujemy osobnego pyrable. Udostępniamy drugi wariant odpowiedzi JSON we wspólnym
+serwerze z niezmienionym katalogiem stacji, Frontier XML, vTuner i panelem administratora.
+To jest niezależnie napisana zgodność na podstawie publicznej dokumentacji zachowania
+endpointów, bez kopiowania plików źródłowych pyrable (w skontrolowanym repozytorium
+nie znaleziono pliku licencyjnego).
+
+**Standardowo** `airable_compatibility: standard` zachowuje dotychczasowe API.
+Jeżeli urządzenie z Airable nie rozpoznaje katalogu, spróbuj:
+
+```yaml
+airable_compatibility: pyrable
+```
+
+W Home Assistant: Dodatek > Konfiguracja > `airable_compatibility` > `pyrable` > Zapisz > Restart.
+W Dockerze ustaw `AIRABLE_COMPATIBILITY=pyrable` i odtwórz kontener.
+
+W trybie `pyrable`:
+
+- `GET /` zwraca `id: ["airable", "listing", "index"]` i link do `x_streams`.
+- `GET /frontiersmart/x_streams` zwraca `network` i listę stacji z ID 1, 2, 3 itd.
+- `GET /frontiersmart/radio/1` zwraca metadane pierwszej stacji.
+- `GET /frontiersmart/radio/1/play` zwraca JSON `redirect` z prawdziwym URL strumienia.
+- `GET /frontiersmart/directory/stations` nadal działa; pozostałe adaptery są niezmienione.
+
+**Uwaga:** numery 1, 2, 3 zależą od kolejności stacji. Po zmianie kolejności
+zapisane presety radia mogą wskazać inny strumień. W pozostałych endpointach
+unikatowe tekstowe ID są nadal wspierane.
+
+Test z Windows CMD (przez istniejący proxy, po zmianie trybu):
+
+```cmd
+curl.exe -vk https://airable.wifiradiofrontier.com/
+curl.exe -vk https://airable.wifiradiofrontier.com/frontiersmart/x_streams
+curl.exe -vk https://airable.wifiradiofrontier.com/frontiersmart/radio/1
+curl.exe -vk https://airable.wifiradiofrontier.com/frontiersmart/radio/1/play
+```
+
+Pierwsza odpowiedź musi zawierać `listing`, a druga wpisy z identyfikatorami liczbowymi.
+Ostatni test wymaga przynajmniej jednej stacji w katalogu. `-k` pomija sprawdzanie
+certyfikatu przez curl; nie dowodzi, że firmware radia zaakceptuje HTTPS.
+
+Jeśli po restarcie radia **w ogóle nie pojawia się TCP/HTTP w panelu debug**, problem
+wciąż może leżeć w DNS radia albo w TLS między odbiornikiem a Nginx Proxy Manager.
+Urządzenie musi używać AdGuard Home jako DNS (sprawdź dziennik po IP urządzenia).
+Błędy handshake i odrzucone żądania sprawdzaj w logach samego Nginx, ponieważ backend
+HTTP nie widzi połączeń odrzuconych przed proxy. Wybór trybu pyrable nie naprawi
+niezgodnego TLS lub pominiętych reguł DNS.
+
+Źródło zachowania API: https://github.com/rhaamo/pyrable oraz
+https://github.com/KIMB-technologies/Radio-API.

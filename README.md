@@ -6,7 +6,7 @@
 
 A self-hosted Internet radio directory for Frontier Silicon, Frontier Smart and vTuner receivers. One Python service and one Home Assistant add-on provide all protocol families concurrently using a shared station catalog.
 
-**Version:** 1.2.2
+**Version:** 1.2.3
 **License:** GPL-3.0-or-later  
 **Deployment:** Linux, Docker Compose, Home Assistant OS / Supervised
 
@@ -28,6 +28,7 @@ This project is independent of Frontier Silicon, Airable, and all referenced ups
 - Atomic catalog updates, automatic previous-version backup and ETag-based conflict detection.
 - M3U import and export at `/playlist.m3u`.
 - Import frontier-airable TOML and pyrable-style JSON configurations.
+- Optional `AIRABLE_COMPATIBILITY=pyrable` bootstrap and numeric Airable station IDs for select FS2340/Philips firmware.
 - Built-in HTTP and optional HTTPS, automatic persistent RSA 4096 self-signed certificates for local Airable receivers, or external reverse proxy.
 - Home Assistant app (add-on), persistent data, independently configurable HTTP and optional HTTPS host ports, custom AppArmor profile and Polish option labels.
 - No database or external Python packages needed. Python 3.12+. OpenSSL is bundled in Docker and Home Assistant for automatic TLS.

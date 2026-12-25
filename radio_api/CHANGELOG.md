@@ -1,3 +1,9 @@
+# 1.2.3
+
+- Optional compatibility profile for Airable FS2340 receivers following the documented pyrable API shapes.
+- Legacy /frontiersmart/x_streams listing, numeric radio IDs, metadata and redirect handling.
+- Existing XML, vTuner, assets, podcast and administrative features remain enabled.
+
 ## 1.2.2
 
 - Configurable logging and authenticated live network diagnostics.

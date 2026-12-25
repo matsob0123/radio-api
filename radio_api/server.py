@@ -31,7 +31,7 @@ AIRABLE = "https://airable.wifiradiofrontier.com"
 XML_DEFAULT = "http://hama.wifiradiofrontier.com"
 RADIO_BROWSER = "https://all.api.radio-browser.info"
 ROOT = Path(__file__).parent
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 MAX_BODY = 2 * 1024 * 1024
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,28}\Z")
 
@@ -509,23 +509,38 @@ class Handler(BaseHTTPRequestHandler):
         path = "/" + "/".join([namespace, kind, u.quote(str(key), safe="")])
         return {"id": [namespace, kind, key], "title": title, "url": self.jsonbase + path}
 
-    def station(self, s, namespace="frontiersmart"):
-        e = self.entry(s["kind"], s["id"], s["name"], namespace)
-        e["images"] = [{"url": s["logo"] or ("https://" + AIRABLE_HOSTS[1] if self.jsonbase == AIRABLE else self.jsonbase) + "/logos/default.png", "size": [128, 128], "type": "cover"}]
+    def station(self, s, namespace="frontiersmart", public_id=None):
+        # In pyrable mode, older Airable firmware uses an integer in the
+        # station's JSON ID and requests /frontiersmart/radio/<number>.
+        key = s["id"] if public_id is None else public_id
+        e = self.entry(s["kind"], key, s["name"], namespace)
+        image = {"url": s["logo"] or ("https://" + AIRABLE_HOSTS[1] if self.jsonbase == AIRABLE else self.jsonbase) + "/logos/default.png",
+                 "size": [128, 128], "type": "cover"}
+        if self.server.airable_compatibility == "pyrable" and namespace == "frontiersmart":
+            image.update(width=128, height=128)
+        e["images"] = [image]
         e["contains"] = ["feeds", "networks"]
         return e
 
-    def details(self, s, namespace="frontiersmart"):
-        e = self.station(s, namespace)
+    def details(self, s, namespace="frontiersmart", public_id=None):
+        e = self.station(s, namespace, public_id=public_id)
+        station_key = s["id"] if public_id is None else public_id
         e.update(description=s["description"], slogan=s["name"], content={"entries": []},
                  language={"id": [namespace, "language", s["language"]], "iso": s["language"], "title": s["language"]},
                  place={"id": [namespace, "place", stable(s["country"])], "title": s["country"], "type": "country"})
-        e["streams"] = [{"id": [namespace, "stream", s["id"]], "codec": {"name": s["codec"], "bitrate": s["bitrate"]},
+        e["streams"] = [{"id": [namespace, "stream", station_key], "codec": {"name": s["codec"], "bitrate": s["bitrate"]},
                          "reliability": 1, "url": e["url"] + "/play", "title": s["name"]}]
         return e
 
     def index(self):
         ns = "frontiersmart"
+        if self.server.airable_compatibility == "pyrable":
+            # Optional bootstrap shape used by early FS2340 Airable clients.
+            # The standard bootstrap remains the default for other receivers.
+            return {"id": ["airable", "listing", "index"], "title": "Index", "url": self.jsonbase + "/",
+                    "content": {"entries": [{"id": [ns, "directory", "radio"],
+                                            "title": self.catalog.snapshot()["title"],
+                                            "url": self.jsonbase + "/frontiersmart/x_streams"}]}}
         return {"id": ["airable", "directory", "index"], "title": "Index", "url": self.jsonbase + "/",
                 "content": {"entries": [{"id": [ns, "service", "radio"], "title": "Internet radio",
                                          "url": self.jsonbase + "/frontiersmart"},
@@ -674,6 +689,7 @@ class Handler(BaseHTTPRequestHandler):
                                   "feed_status": self.catalog.feed_status, "refreshing": self.catalog.feed_lock.locked(),
                                   "history_enabled": self.catalog.history_enabled, "browser_enabled": self.server.browser_enabled,
                                   "protocols": ["Airable JSON", "Frontier XML", "vTuner XML", "Airable assets"],
+                                  "airable_compatibility": self.server.airable_compatibility,
                                   "dns_profiles": profiles(), "data_directory": str(self.catalog.path.parent),
                                   "json_base_url": self.jsonbase, "xml_base_url": self.xmlbase,
                                   "browser_cache": len(self.catalog.browser), "backup": self.catalog.backup_path.exists()})
@@ -723,22 +739,42 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/frontiersmart/service/feed":
             return self.json_directory("podcasts")
         if p == "/frontiersmart/x_streams":
-            return self.send({"id": ["frontiersmart", "network", "x_streams"], "title": self.catalog.snapshot()["title"],
-                              "url": self.jsonbase + p, "content": {"entries": [self.station(s) for s in self.directory_stations("stations")]}})
+            title = self.catalog.snapshot()["title"]
+            items = self.directory_stations("stations")
+            numeric = self.server.airable_compatibility == "pyrable"
+            entries = [self.station(s, public_id=i if numeric else None) for i, s in enumerate(items, start=1)]
+            return self.send({"id": ["frontiersmart", "network", "x_streams"], "title": title,
+                              "description": title, "slogan": title,
+                              "images": [{"url": self.jsonbase + "/logos/default.png", "size": [128, 128],
+                                          "width": 128, "height": 128, "type": "cover"}],
+                              "url": self.jsonbase + p, "content": {"entries": entries}})
         parts = p.strip("/").split("/")
         if len(parts) == 3 and parts[0] in ("frontiersmart", "api") and parts[1] in ("directory", "dir", "feed"):
             return self.json_directory(parts[2], parts[0])
         if len(parts) in (3, 4) and parts[0] in ("frontiersmart", "api") and parts[1] in ("radio", "episode", "play", "stream"):
             if len(parts) == 4 and parts[3] != "play":
                 return self.error(404, "Not found")
-            s = self.catalog.get(parts[2])
+            s = None
+            numeric_id = None
+            if (self.server.airable_compatibility == "pyrable" and
+                    parts[0] == "frontiersmart" and parts[1] in ("radio", "play", "stream") and
+                    parts[2].isascii() and parts[2].isdecimal()):
+                index = int(parts[2])
+                # Reject zero/out-of-range identifiers; never allow negative
+                # indexing to select an unintended station.
+                items = self.directory_stations("stations")
+                if 1 <= index <= len(items):
+                    s = items[index - 1]
+                    numeric_id = index
+            if not s:
+                s = self.catalog.get(parts[2])
             if not s:
                 return self.error(404, "Station not found")
-            d = self.details(s, parts[0])
+            d = self.details(s, parts[0], public_id=numeric_id)
             if len(parts) == 4 or parts[1] in ("play", "stream"):
                 if self.command != "HEAD":
                     self.catalog.played(s["id"])
-                return self.send({"id": [parts[0], "redirect", s["id"]], "title": "Play Stream",
+                return self.send({"id": [parts[0], "redirect", numeric_id if numeric_id is not None else s["id"]], "title": "Play Stream",
                                   "url": s["url"], "codec": d["streams"][0]["codec"], "content": d})
             return self.send(d)
         if p.startswith("/xmlapi/radio/"):
@@ -838,7 +874,10 @@ class RadioServer(ThreadingHTTPServer):
             self.slots.release()
 
 
-def make_server(host, port, catalog, json_base=AIRABLE, xml_base="", admin_token="", browser_enabled=True):
+def make_server(host, port, catalog, json_base=AIRABLE, xml_base="", admin_token="", browser_enabled=True,
+                airable_compatibility="standard"):
+    if airable_compatibility not in ("standard", "pyrable"):
+        raise ValueError("airable_compatibility must be standard or pyrable")
     server = RadioServer((host, port), Handler)
     server.daemon_threads = True
     server.catalog = catalog
@@ -846,6 +885,7 @@ def make_server(host, port, catalog, json_base=AIRABLE, xml_base="", admin_token
     server.xml_base = url(xml_base).rstrip("/") if xml_base else ""
     server.admin_token = admin_token
     server.browser_enabled = browser_enabled
+    server.airable_compatibility = airable_compatibility
     return server
 
 
@@ -884,7 +924,8 @@ def main():
     threading.Thread(target=catalog.feed_worker, args=(interval,), daemon=True).start()
     settings = dict(json_base=os.environ.get("JSON_BASE_URL", AIRABLE), xml_base=os.environ.get("XML_BASE_URL", ""),
                     admin_token=os.environ.get("ADMIN_TOKEN", ""),
-                    browser_enabled=os.environ.get("RADIO_BROWSER_ENABLED", "true").lower() == "true")
+                    browser_enabled=os.environ.get("RADIO_BROWSER_ENABLED", "true").lower() == "true",
+                    airable_compatibility=os.environ.get("AIRABLE_COMPATIBILITY", "standard").lower())
     server = make_server(a.host, a.port, catalog, **settings)
     tls = None
     if a.tls_cert or a.tls_key:
@@ -898,7 +939,7 @@ def main():
         tls.tls_context = ctx
         threading.Thread(target=tls.serve_forever, daemon=True).start()
         LOG.info("HTTPS on %s:%s", a.host, a.tls_port)
-    LOG.info("Active protocols: Airable JSON, Frontier XML, vTuner XML and Airable assets")
+    LOG.info("Active protocols: Airable JSON (%s), Frontier XML, vTuner XML and Airable assets", settings["airable_compatibility"])
     LOG.info("HTTP on %s:%s; admin editing %s", a.host, a.port, "enabled" if settings["admin_token"] else "disabled")
     def stop_signal(*_):
         raise KeyboardInterrupt

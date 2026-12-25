@@ -1,3 +1,10 @@
+## [1.2.3] - 2026-12-25
+
+- Add optional pyrable-compatible Airable bootstrap, network listing, and numeric station IDs.
+- Preserve the standard Airable directory bootstrap as the default.
+- Provide device-specific configuration in Home Assistant and Docker without replacing the other protocol adapters.
+- Add regression tests and Polish documentation for Airable compatibility.
+
 ## 1.2.2
 
 - Configurable logging and authenticated live network diagnostics.

@@ -11,6 +11,7 @@ if options.exists():
         "log_level": "LOG_LEVEL",
         "admin_token": "ADMIN_TOKEN",
         "json_base_url": "JSON_BASE_URL",
+        "airable_compatibility": "AIRABLE_COMPATIBILITY",
         "xml_base_url": "XML_BASE_URL",
         "radio_browser_enabled": "RADIO_BROWSER_ENABLED",
         "history_enabled": "HISTORY_ENABLED",
