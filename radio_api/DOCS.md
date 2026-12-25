@@ -42,3 +42,26 @@ This app uses a custom AppArmor profile and does not need privileged mode or hos
 The service should be available on a private LAN only. The radio-facing API does not authenticate clients. Administrative changes require the token. All catalog data persists in /data. The previous catalog can be downloaded from the UI; Home Assistant backups can include /data. Shared playback history can be switched off in configuration.
 
 See the repository README for supported endpoints, device limitations, backup, import, and Docker setup.
+
+## File locations in Home Assistant
+
+Paths below are inside the add-on container, not the Home Assistant Core container.
+
+| File | Purpose |
+| --- | --- |
+| `/data/options.json` | Supervisor options, including the private admin token |
+| `/data/stations.json` | Station catalog |
+| `/data/stations.backup.json` | Previous catalog |
+| `/data/browser-cache.json` | Radio Browser metadata cache |
+| `/data/browser-queries.json` | Cached searches |
+| `/data/feed-cache.json` | Podcast episode cache |
+| `/data/history.json` | Optional listening history |
+| `/data/tls/cert.pem` | Automatically generated public certificate |
+| `/data/tls/key.pem` | Automatically generated private key |
+| `/ssl/` | Custom certificates (if ssl_auto is false) |
+
+Files are created as needed. The add-on startup log lists these locations.
+On HAOS the host data directory is below `/mnt/data/supervisor/`.
+The exact add-on data path depends on the installation and repository ID.
+Use an add-on backup or inspect the /data mount on the HAOS host.
+Never share the private key or options.json.

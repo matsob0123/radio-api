@@ -38,5 +38,21 @@ if options.exists():
         os.environ["AUTO_TLS"] = "false"
         os.environ.pop("TLS_CERT", None)
         os.environ.pop("TLS_KEY", None)
+    # Home Assistant startup information only. Never log file contents or tokens.
+    print("[matsob0123] Persistent add-on files (created as needed):", flush=True)
+    for name in ("options.json", "stations.json", "stations.backup.json", "browser-cache.json",
+                 "browser-queries.json", "feed-cache.json", "history.json"):
+        print(f"[matsob0123] /data/{name}", flush=True)
+    if cfg.get("ssl_enabled"):
+        if cfg.get("ssl_auto", True):
+            print("[matsob0123] TLS certificate: /data/tls/cert.pem", flush=True)
+            print("[matsob0123] TLS private key: /data/tls/key.pem", flush=True)
+        else:
+            print(f"[matsob0123] TLS certificate: {os.environ['TLS_CERT']}", flush=True)
+            print(f"[matsob0123] TLS private key: {os.environ['TLS_KEY']}", flush=True)
+    else:
+        print("[matsob0123] Direct TLS disabled (reverse proxy may handle HTTPS).", flush=True)
+    print("[matsob0123] HTTP: 8080/tcp; HTTPS: 8443/tcp (when enabled).", flush=True)
+    print("[matsob0123] Host ports: Home Assistant > Add-on > Configuration > Network.", flush=True)
 if __name__ == "__main__":
     main()
