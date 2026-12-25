@@ -1,0 +1,33 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+      - run: node --check radio_api/admin.js
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: python tests/ui_smoke.py
+      - run: docker compose config --quiet
+      - run: docker compose -f compose.yml -f compose.tls.yml config --quiet
+      - run: docker build -t matsob-radio-api:test radio_api
+      - name: Container smoke test
+        run: |
+          docker run -d --name matsob-test -p 127.0.0.1:18080:8080 -e ADMIN_TOKEN=ci-test matsob-radio-api:test
+          trap 'docker logs matsob-test; docker rm -f matsob-test' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18080/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/health
+          curl -fsS -H 'Authorization: Bearer ci-test' http://127.0.0.1:18080/api/catalog
+          curl -fsS http://127.0.0.1:18080/gui/app.js > /dev/null

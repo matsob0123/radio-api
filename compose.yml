@@ -1,0 +1,32 @@
+services:
+  radio-api:
+    image: matsob0123/radio-api:local
+    build: ./radio_api
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-8080}:8080"
+    environment:
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+      JSON_BASE_URL: "${JSON_BASE_URL:-https://airable.wifiradiofrontier.com}"
+      XML_BASE_URL: "${XML_BASE_URL:-}"
+      RADIO_BROWSER_ENABLED: "${RADIO_BROWSER_ENABLED:-true}"
+      HISTORY_ENABLED: "${HISTORY_ENABLED:-true}"
+      ALLOW_PRIVATE_FEEDS: "${ALLOW_PRIVATE_FEEDS:-false}"
+      FEED_REFRESH_SECONDS: "${FEED_REFRESH_SECONDS:-1800}"
+    volumes:
+      - radio-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    stop_grace_period: 15s
+volumes:
+  radio-data:

@@ -1,0 +1,11 @@
+services:
+  radio-api:
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-8443}:8443"
+    environment:
+      TLS_CERT: "${TLS_CERT:-/ssl/cert.pem}"
+      TLS_KEY: "${TLS_KEY:-/ssl/key.pem}"
+    group_add:
+      - "${TLS_GID:-0}"
+    volumes:
+      - ./ssl:/ssl:ro

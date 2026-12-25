@@ -1,0 +1,32 @@
+configuration:
+  admin_token:
+    name: Token administratora
+    description: Własny długi token wymagany do edycji katalogu.
+  json_base_url:
+    name: Bazowy URL JSON
+    description: Adres widziany przez nowe odbiorniki.
+  xml_base_url:
+    name: Bazowy URL XML
+    description: Pozostaw pusty, aby użyć domeny producenta z nagłówka Host.
+  radio_browser_enabled:
+    name: Radio Browser
+  history_enabled:
+    name: Historia odtwarzania
+    description: Wspólna lokalna historia maksymalnie 50 pozycji.
+  allow_private_feeds:
+    name: Zezwól na lokalne kanały RSS
+    description: Pozwala zaufanemu administratorowi użyć adresów RFC1918 lub ULA.
+  feed_refresh_seconds:
+    name: Odświeżanie kanałów RSS (sekundy)
+  ssl_enabled:
+    name: Bezpośredni HTTPS
+    description: Wyłącz przy terminacji TLS w reverse proxy.
+  certfile:
+    name: Nazwa certyfikatu
+    description: Plik w katalogu /ssl.
+  keyfile:
+    name: Nazwa klucza prywatnego
+    description: Plik w katalogu /ssl.
+network:
+  8080/tcp: Port HTTP
+  8443/tcp: Opcjonalny port HTTPS

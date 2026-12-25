@@ -1,0 +1,22 @@
+{
+  "title": "Matsob Radio",
+  "stations": [
+    {
+      "id": "local-radio",
+      "name": "My local radio",
+      "url": "http://192.168.1.100:8000/radio.mp3",
+      "group": "Local",
+      "codec": "MP3",
+      "bitrate": 128,
+      "country": "Poland",
+      "language": "pol"
+    },
+    {
+      "id": "episode-1",
+      "name": "My podcast episode",
+      "url": "http://192.168.1.100:8000/episode.mp3",
+      "group": "My podcast",
+      "kind": "episode"
+    }
+  ]
+}

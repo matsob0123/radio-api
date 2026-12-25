@@ -1,0 +1,22 @@
+# 1.1.0
+
+- New responsive Polish control panel with dark and light themes.
+- Station editing, metadata, folders, favorite flags, search and filtering.
+- RSS/Atom subscriptions, background refresh, stable episode IDs and offline cache.
+- RSS fetch protection with IP validation, DNS pinning, redirect checks, and bounded size.
+- Shared local recent-listening directory, optional via configuration.
+- M3U import and export, JSON backup, conflict detection using ETags.
+- Default station images, numeric XML presets and legacy preset aliases.
+- Optional direct HTTPS listener for HA, separate configurable HTTP and HTTPS host ports.
+- Windows PowerShell setup, Docker TLS and AppArmor overlays.
+- Polish HA option translations, icons, rest sensor example.
+- Bounded worker count, socket timeout, graceful signal handling and security headers.
+- Expanded protocol, TLS and parser tests; CI Docker smoke and multiarch publish workflow.
+
+# 1.0.0
+
+- Initial unified XML and JSON radio API.
+- Persistent shared station catalog and JSON editor.
+- Radio Browser search and cache.
+- Docker Compose and Home Assistant app packaging.
+- Custom AppArmor profile and configurable network port.

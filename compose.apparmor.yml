@@ -1,0 +1,7 @@
+# Optional Docker Engine on Linux with AppArmor enabled.
+# First load radio_api/apparmor.txt on the Docker host with apparmor_parser.
+services:
+  radio-api:
+    security_opt:
+      - no-new-privileges:true
+      - apparmor:radio_api

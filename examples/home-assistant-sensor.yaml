@@ -1,0 +1,19 @@
+# Add to Home Assistant configuration.yaml (merge with an existing rest: key).
+# Replace the IP and port with your Matsob Radio API address.
+rest:
+  - resource: http://192.168.1.20:18080/health
+    scan_interval: 60
+    timeout: 5
+    sensor:
+      - name: Matsob Radio API Stations
+        unique_id: matsob_radio_api_station_count
+        value_template: "{{ value_json.stations }}"
+        json_attributes:
+          - version
+          - feeds
+          - status
+    binary_sensor:
+      - name: Matsob Radio API Online
+        unique_id: matsob_radio_api_online
+        value_template: "{{ value_json.status == 'ok' }}"
+        device_class: connectivity
